@@ -12,6 +12,9 @@ from aiogram.filters import CommandStart, CommandObject, Command
 from aiogram.types import (
     InlineKeyboardMarkup,
     InlineKeyboardButton,
+    ReplyKeyboardMarkup,
+    KeyboardButton,
+    ReplyKeyboardRemove,
     WebAppInfo,
     BufferedInputFile,
 )
@@ -28,6 +31,9 @@ UZ_TZ = timezone(timedelta(hours=5))
 bot = Bot(token=BOT_TOKEN)
 dp = Dispatcher()
 BOT_USERNAME = ""
+
+# Admin holatlari (bosqichma-bosqich kiritish uchun)
+ADMIN_STATE = {}
 
 
 # --- MA'LUMOTLAR BAZASI ---
@@ -116,6 +122,27 @@ def init_db():
     conn.close()
 
 
+# --- ADMIN KLAVIATURALARI ---
+def admin_main_kb():
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text="📊 Statistika"), KeyboardButton(text="📣 Reklama")],
+            [KeyboardButton(text="🔒 Majburiy obuna"), KeyboardButton(text="📢 Kanallar")],
+            [KeyboardButton(text="🤖 Botlar"), KeyboardButton(text="🎄 Archa")],
+            [KeyboardButton(text="⬅️ Asosiy menyu")],
+        ],
+        resize_keyboard=True,
+        input_field_placeholder="Bo‘limni tanlang",
+    )
+
+
+def cancel_kb():
+    return ReplyKeyboardMarkup(
+        keyboard=[[KeyboardButton(text="❌ Bekor qilish")]],
+        resize_keyboard=True,
+    )
+
+
 # --- MAJBURIY OBUNA TEKSHIRUVI ---
 async def get_unsubscribed(user_id: int):
     conn = sqlite3.connect(DB_PATH)
@@ -139,9 +166,8 @@ def build_sub_keyboard(missing, start_arg=""):
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-async def send_welcome(target_message: types.Message, start_arg: str = ""):
+async def send_welcome(target_message: types.Message, start_arg: str = "", is_admin: bool = False):
     if start_arg.startswith("game_"):
-        # Format: game_<gameId>_<roomId>
         parts = start_arg.split("_", 2)
         g_id = parts[1] if len(parts) > 1 else "dino"
         r_id = parts[2] if len(parts) > 2 else "global"
@@ -173,11 +199,14 @@ async def send_welcome(target_message: types.Message, start_arg: str = ""):
         inline_keyboard=[[InlineKeyboardButton(text=btn_text, web_app=WebAppInfo(url=url))]]
     )
     await target_message.answer(text, reply_markup=kb, parse_mode="HTML")
+    if is_admin:
+        await target_message.answer("👑 <b>Admin paneli faol.</b> Bo‘limni tanlang:", reply_markup=admin_main_kb(), parse_mode="HTML")
 
 
 # --- TELEGRAM BOT HANDLERLARI ---
 @dp.message(CommandStart())
 async def cmd_start(message: types.Message, command: CommandObject):
+    ADMIN_STATE.pop(message.from_user.id, None)
     conn = sqlite3.connect(DB_PATH)
     conn.execute(
         "INSERT OR IGNORE INTO users (user_id, name) VALUES (?, ?)",
@@ -187,15 +216,17 @@ async def cmd_start(message: types.Message, command: CommandObject):
     conn.close()
 
     start_arg = command.args.strip() if command.args else ""
-    missing = await get_unsubscribed(message.from_user.id)
-    if missing:
-        await message.answer(
-            "🎄 Botdan foydalanish uchun quyidagi kanallarga obuna bo‘ling:",
-            reply_markup=build_sub_keyboard(missing, start_arg),
-        )
-        return
+    is_admin = (message.from_user.id == ADMIN_ID)
+    if not is_admin:
+        missing = await get_unsubscribed(message.from_user.id)
+        if missing:
+            await message.answer(
+                "🎄 Botdan foydalanish uchun quyidagi kanallarga obuna bo‘ling:",
+                reply_markup=build_sub_keyboard(missing, start_arg),
+            )
+            return
 
-    await send_welcome(message, start_arg)
+    await send_welcome(message, start_arg, is_admin=is_admin)
 
 
 @dp.callback_query(F.data.startswith("check_sub:"))
@@ -206,130 +237,218 @@ async def cb_check_sub(callback: types.CallbackQuery):
         await callback.answer("Hali hamma kanallarga obuna bo‘lmadingiz!", show_alert=True)
         return
     await callback.message.delete()
-    await send_welcome(callback.message, start_arg)
+    await send_welcome(callback.message, start_arg, is_admin=(callback.from_user.id == ADMIN_ID))
 
 
-# --- ADMIN PANEL (FAKAT EGA UCHUN) ---
+# --- TUGMALI ADMIN PANEL ---
 @dp.message(Command("admin"))
 async def cmd_admin(message: types.Message):
     if message.from_user.id != ADMIN_ID:
         return
+    ADMIN_STATE.pop(ADMIN_ID, None)
+    await message.answer("👑 <b>Admin paneli</b>\nPastdagi tugmalardan bo‘limni tanlang:", reply_markup=admin_main_kb(), parse_mode="HTML")
 
+
+@dp.message(F.from_user.id == ADMIN_ID, F.text == "❌ Bekor qilish")
+async def admin_cancel(message: types.Message):
+    ADMIN_STATE.pop(ADMIN_ID, None)
+    await message.answer("Bekor qilindi.", reply_markup=admin_main_kb())
+
+
+@dp.message(F.from_user.id == ADMIN_ID, F.text == "⬅️ Asosiy menyu")
+async def admin_exit(message: types.Message):
+    ADMIN_STATE.pop(ADMIN_ID, None)
+    await message.answer("Asosiy menyuga qaytdingiz. Qayta ochish uchun /admin yozing.", reply_markup=ReplyKeyboardRemove())
+
+
+@dp.message(F.from_user.id == ADMIN_ID, F.text == "🎄 Archa")
+async def admin_open_archa(message: types.Message):
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text="🎄 Archani ochish", web_app=WebAppInfo(url=WEBAPP_URL))]]
+    )
+    await message.answer("Mini Appni ochish uchun bosing:", reply_markup=kb)
+
+
+@dp.message(F.from_user.id == ADMIN_ID, F.text == "📊 Statistika")
+async def admin_stats(message: types.Message):
     conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
-    users_cnt = c.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-    trees_cnt = c.execute("SELECT COUNT(*) FROM trees").fetchone()[0]
-    subs = c.execute("SELECT id, chat_id, title FROM required_channels").fetchall()
-    chs = c.execute("SELECT id, title, url FROM directory_items WHERE item_type='channel'").fetchall()
-    bots = c.execute("SELECT id, title, url FROM directory_items WHERE item_type='bot'").fetchall()
+    u = c.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    t = c.execute("SELECT COUNT(*) FROM trees").fetchone()[0]
+    o = c.execute("SELECT COUNT(*) FROM ornaments").fetchone()[0]
+    l = c.execute("SELECT COUNT(*) FROM letters").fetchone()[0]
     conn.close()
-
-    sub_txt = "\n".join([f"  {r[0]}. {r[2]} ({r[1]})" for r in subs]) or "  Yo‘q"
-    ch_txt = "\n".join([f"  {r[0]}. {r[1]} — {r[2]}" for r in chs]) or "  Yo‘q"
-    bot_txt = "\n".join([f"  {r[0]}. {r[1]} — {r[2]}" for r in bots]) or "  Yo‘q"
-
-    text = (
-        f"👑 <b>Admin Panel</b>\n"
-        f"👥 Foydalanuvchilar: {users_cnt} | 🎄 Archalar: {trees_cnt}\n\n"
-        f"<b>1. Majburiy obuna kanallari:</b>\n{sub_txt}\n"
-        f"➕ Qo‘shish: <code>/add_sub @kanal_id | Nomi | https://t.me/...</code>\n"
-        f"➖ O‘chirish: <code>/del_sub ID</code>\n\n"
-        f"<b>2. Kanallar bo‘limi ({len(chs)}/11):</b>\n{ch_txt}\n"
-        f"➕ Qo‘shish: <code>/add_ch Nomi | https://t.me/...</code>\n"
-        f"➖ O‘chirish: <code>/del_item ID</code>\n\n"
-        f"<b>3. Botlar bo‘limi ({len(bots)}/7):</b>\n{bot_txt}\n"
-        f"➕ Qo‘shish: <code>/add_bot Nomi | https://t.me/...</code>\n"
-        f"➖ O‘chirish: <code>/del_item ID</code>"
+    await message.answer(
+        f"📊 <b>Bot statistikasi</b>\n\n"
+        f"👥 Foydalanuvchilar: <b>{u}</b>\n"
+        f"🎄 Yaratilgan archalar: <b>{t}</b>\n"
+        f"🎁 Osilgan o‘yinchoqlar: <b>{o}</b>\n"
+        f"💌 Yangi yil xatlari: <b>{l}</b>",
+        parse_mode="HTML",
+        reply_markup=admin_main_kb(),
     )
-    await message.answer(text, parse_mode="HTML")
 
 
-@dp.message(Command("add_sub"))
-async def cmd_add_sub(message: types.Message):
-    if message.from_user.id != ADMIN_ID:
-        return
-    parts = [p.strip() for p in message.text.replace("/add_sub", "", 1).split("|")]
-    if len(parts) != 3:
-        await message.answer("Format: <code>/add_sub @kanal_id | Nomi | https://t.me/kanal</code>", parse_mode="HTML")
-        return
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute(
-        "INSERT OR REPLACE INTO required_channels (chat_id, title, url) VALUES (?, ?, ?)",
-        (parts[0], parts[1], parts[2]),
+@dp.message(F.from_user.id == ADMIN_ID, F.text == "📣 Reklama")
+async def admin_broadcast_start(message: types.Message):
+    ADMIN_STATE[ADMIN_ID] = {"step": "broadcast"}
+    await message.answer(
+        "📣 <b>Reklama / Xabar yuborish</b>\n\nBarcha foydalanuvchilarga yuboriladigan xabarni (matn, rasm yoki video) yuboring:",
+        parse_mode="HTML",
+        reply_markup=cancel_kb(),
     )
-    conn.commit()
-    conn.close()
-    await message.answer(f"✅ Majburiy kanal qo‘shildi: {parts[1]}")
 
 
-@dp.message(Command("del_sub"))
-async def cmd_del_sub(message: types.Message):
-    if message.from_user.id != ADMIN_ID:
-        return
-    arg = message.text.replace("/del_sub", "", 1).strip()
-    if not arg.isdigit():
-        await message.answer("Format: <code>/del_sub ID</code>", parse_mode="HTML")
-        return
+@dp.message(F.from_user.id == ADMIN_ID, F.text == "🔒 Majburiy obuna")
+async def admin_subs_menu(message: types.Message):
     conn = sqlite3.connect(DB_PATH)
-    conn.execute("DELETE FROM required_channels WHERE id = ?", (int(arg),))
-    conn.commit()
+    rows = conn.execute("SELECT id, chat_id, title, url FROM required_channels").fetchall()
     conn.close()
-    await message.answer("✅ Majburiy kanal o‘chirildi.")
+
+    kb_rows = [[InlineKeyboardButton(text="➕ Majburiy kanal qo‘shish", callback_data="adm:add_sub")]]
+    for r in rows:
+        kb_rows.append([InlineKeyboardButton(text=f"🗑 {r[2]} ({r[1]})", callback_data=f"adm:del_sub:{r[0]}")])
+
+    await message.answer(
+        f"🔒 <b>Majburiy obuna kanallari ({len(rows)} ta)</b>\nO‘chirish uchun kanal ustiga bosing:",
+        parse_mode="HTML",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=kb_rows),
+    )
 
 
-@dp.message(Command("add_ch"))
-async def cmd_add_ch(message: types.Message):
-    if message.from_user.id != ADMIN_ID:
-        return
-    parts = [p.strip() for p in message.text.replace("/add_ch", "", 1).split("|")]
-    if len(parts) != 2:
-        await message.answer("Format: <code>/add_ch Yangi yil chati | https://t.me/...</code>", parse_mode="HTML")
-        return
+@dp.message(F.from_user.id == ADMIN_ID, F.text == "📢 Kanallar")
+async def admin_channels_menu(message: types.Message):
     conn = sqlite3.connect(DB_PATH)
-    cnt = conn.execute("SELECT COUNT(*) FROM directory_items WHERE item_type='channel'").fetchone()[0]
-    if cnt >= 11:
+    rows = conn.execute("SELECT id, title, url FROM directory_items WHERE item_type='channel'").fetchall()
+    conn.close()
+
+    kb_rows = []
+    if len(rows) < 11:
+        kb_rows.append([InlineKeyboardButton(text="➕ Kanal / Guruh qo‘shish", callback_data="adm:add_ch")])
+    for r in rows:
+        kb_rows.append([InlineKeyboardButton(text=f"🗑 {r[1]}", callback_data=f"adm:del_item:{r[0]}")])
+
+    await message.answer(
+        f"📢 <b>Kanallar va Guruhlar bo‘limi ({len(rows)}/11)</b>\nO‘chirish uchun nom ustiga bosing:",
+        parse_mode="HTML",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=kb_rows),
+    )
+
+
+@dp.message(F.from_user.id == ADMIN_ID, F.text == "🤖 Botlar")
+async def admin_bots_menu(message: types.Message):
+    conn = sqlite3.connect(DB_PATH)
+    rows = conn.execute("SELECT id, title, url FROM directory_items WHERE item_type='bot'").fetchall()
+    conn.close()
+
+    kb_rows = []
+    if len(rows) < 7:
+        kb_rows.append([InlineKeyboardButton(text="➕ Bot qo‘shish", callback_data="adm:add_bot")])
+    for r in rows:
+        kb_rows.append([InlineKeyboardButton(text=f"🗑 {r[1]}", callback_data=f"adm:del_item:{r[0]}")])
+
+    await message.answer(
+        f"🤖 <b>Botlar bo‘limi ({len(rows)}/7)</b>\nO‘chirish uchun nom ustiga bosing:",
+        parse_mode="HTML",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=kb_rows),
+    )
+
+
+@dp.callback_query(F.from_user.id == ADMIN_ID, F.data.startswith("adm:"))
+async def admin_callbacks(callback: types.CallbackQuery):
+    parts = callback.data.split(":")
+    action = parts[1]
+
+    if action == "add_sub":
+        ADMIN_STATE[ADMIN_ID] = {"step": "add_sub"}
+        await callback.message.answer(
+            "🔒 Majburiy kanalni shu formatda yuboring:\n<code>@kanal_useri | Kanal nomi | https://t.me/kanal_useri</code>\n\n<i>(Eslatma: Bot shu kanalda admin bo‘lishi kerak)</i>",
+            parse_mode="HTML",
+            reply_markup=cancel_kb(),
+        )
+    elif action == "del_sub":
+        conn = sqlite3.connect(DB_PATH)
+        conn.execute("DELETE FROM required_channels WHERE id = ?", (int(parts[2]),))
+        conn.commit()
         conn.close()
-        await message.answer("❌ Maksimal 11 ta kanal/guruh qo‘shish mumkin!")
-        return
-    conn.execute("INSERT INTO directory_items (item_type, title, url) VALUES ('channel', ?, ?)", (parts[0], parts[1]))
-    conn.commit()
-    conn.close()
-    await message.answer(f"✅ Kanal/guruh qo‘shildi: {parts[0]} ({cnt+1}/11)")
-
-
-@dp.message(Command("add_bot"))
-async def cmd_add_bot(message: types.Message):
-    if message.from_user.id != ADMIN_ID:
-        return
-    parts = [p.strip() for p in message.text.replace("/add_bot", "", 1).split("|")]
-    if len(parts) != 2:
-        await message.answer("Format: <code>/add_bot Kino bot | https://t.me/...</code>", parse_mode="HTML")
-        return
-    conn = sqlite3.connect(DB_PATH)
-    cnt = conn.execute("SELECT COUNT(*) FROM directory_items WHERE item_type='bot'").fetchone()[0]
-    if cnt >= 7:
+        await callback.answer("O‘chirildi!", show_alert=True)
+        await callback.message.delete()
+    elif action == "add_ch":
+        ADMIN_STATE[ADMIN_ID] = {"step": "add_ch"}
+        await callback.message.answer(
+            "📢 Kanal yoki guruhni shu formatda yuboring:\n<code>Yangi yil chati | https://t.me/...</code>",
+            parse_mode="HTML",
+            reply_markup=cancel_kb(),
+        )
+    elif action == "add_bot":
+        ADMIN_STATE[ADMIN_ID] = {"step": "add_bot"}
+        await callback.message.answer(
+            "🤖 Botni shu formatda yuboring:\n<code>Kino bot | https://t.me/...</code>",
+            parse_mode="HTML",
+            reply_markup=cancel_kb(),
+        )
+    elif action == "del_item":
+        conn = sqlite3.connect(DB_PATH)
+        conn.execute("DELETE FROM directory_items WHERE id = ?", (int(parts[2]),))
+        conn.commit()
         conn.close()
-        await message.answer("❌ Maksimal 7 ta bot qo‘shish mumkin!")
-        return
-    conn.execute("INSERT INTO directory_items (item_type, title, url) VALUES ('bot', ?, ?)", (parts[0], parts[1]))
-    conn.commit()
-    conn.close()
-    await message.answer(f"✅ Bot qo‘shildi: {parts[0]} ({cnt+1}/7)")
+        await callback.answer("O‘chirildi!", show_alert=True)
+        await callback.message.delete()
+    await callback.answer()
 
 
-@dp.message(Command("del_item"))
-async def cmd_del_item(message: types.Message):
-    if message.from_user.id != ADMIN_ID:
+@dp.message(F.from_user.id == ADMIN_ID)
+async def admin_state_handler(message: types.Message):
+    st = ADMIN_STATE.get(ADMIN_ID)
+    if not st:
         return
-    arg = message.text.replace("/del_item", "", 1).strip()
-    if not arg.isdigit():
-        await message.answer("Format: <code>/del_item ID</code>", parse_mode="HTML")
-        return
-    conn = sqlite3.connect(DB_PATH)
-    conn.execute("DELETE FROM directory_items WHERE id = ?", (int(arg),))
-    conn.commit()
-    conn.close()
-    await message.answer("✅ O‘chirildi.")
+
+    step = st["step"]
+    if step == "broadcast":
+        ADMIN_STATE.pop(ADMIN_ID, None)
+        conn = sqlite3.connect(DB_PATH)
+        uids = [r[0] for r in conn.execute("SELECT user_id FROM users").fetchall()]
+        conn.close()
+        ok = 0
+        for uid in uids:
+            try:
+                await message.copy_to(uid)
+                ok += 1
+            except Exception:
+                pass
+        await message.answer(f"✅ Xabar <b>{ok}/{len(uids)}</b> kishiga yuborildi!", parse_mode="HTML", reply_markup=admin_main_kb())
+
+    elif step == "add_sub":
+        parts = [p.strip() for p in (message.text or "").split("|")]
+        if len(parts) != 3:
+            await message.answer("❌ Format noto‘g‘ri!\nTo‘g‘ri format: <code>@kanal | Nomi | https://t.me/kanal</code>", parse_mode="HTML")
+            return
+        conn = sqlite3.connect(DB_PATH)
+        conn.execute("INSERT OR REPLACE INTO required_channels (chat_id, title, url) VALUES (?, ?, ?)", (parts[0], parts[1], parts[2]))
+        conn.commit()
+        conn.close()
+        ADMIN_STATE.pop(ADMIN_ID, None)
+        await message.answer(f"✅ Majburiy kanal qo‘shildi: <b>{parts[1]}</b>", parse_mode="HTML", reply_markup=admin_main_kb())
+
+    elif step in ("add_ch", "add_bot"):
+        parts = [p.strip() for p in (message.text or "").split("|")]
+        if len(parts) != 2:
+            await message.answer("❌ Format noto‘g‘ri!\nTo‘g‘ri format: <code>Nomi | https://t.me/...</code>", parse_mode="HTML")
+            return
+        itype = "channel" if step == "add_ch" else "bot"
+        limit = 11 if itype == "channel" else 7
+        conn = sqlite3.connect(DB_PATH)
+        cnt = conn.execute("SELECT COUNT(*) FROM directory_items WHERE item_type=?", (itype,)).fetchone()[0]
+        if cnt >= limit:
+            conn.close()
+            ADMIN_STATE.pop(ADMIN_ID, None)
+            await message.answer(f"❌ Limit to‘lgan ({limit}/{limit})!", reply_markup=admin_main_kb())
+            return
+        conn.execute("INSERT INTO directory_items (item_type, title, url) VALUES (?, ?, ?)", (itype, parts[0], parts[1]))
+        conn.commit()
+        conn.close()
+        ADMIN_STATE.pop(ADMIN_ID, None)
+        await message.answer(f"✅ Qo‘shildi: <b>{parts[0]}</b> ({cnt+1}/{limit})", parse_mode="HTML", reply_markup=admin_main_kb())
 
 
 # --- INSTAGRAM STORY RASM YARATISH ---
@@ -407,9 +526,7 @@ async def scheduler_loop():
                         pass
 
             if now.month == 1 and now.day == 1:
-                letters = c.execute(
-                    "SELECT id, owner_id, friend_name, text FROM letters WHERE sent = 0"
-                ).fetchall()
+                letters = c.execute("SELECT id, owner_id, friend_name, text FROM letters WHERE sent = 0").fetchall()
                 for l_id, owner_id, friend_name, text in letters:
                     try:
                         msg = (
@@ -649,7 +766,6 @@ async def api_get_directory(request):
     return web.json_response({"channels": chs, "bots": bots})
 
 
-# --- O'YINLAR REKORD API (GURUH/KANAL/DO'STLAR UCHUN) ---
 async def api_get_scores(request):
     game_id = request.match_info["game_id"]
     room_id = request.match_info["room_id"]
