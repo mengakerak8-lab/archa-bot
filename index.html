@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Yangi yil archasi</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #14284b 0%, #091224 70%, #050a14 100%);
+      color: #f3f7ff;
+      min-height: 100vh;
+      overflow-x: hidden;
+      padding-bottom: 32px;
+    }
+
+    .snow-container {
+      position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+    }
+    .snowflake {
+      position: absolute; top: -10px; color: #fff; opacity: 0.7;
+      animation: fall linear infinite;
+    }
+    @keyframes fall {
+      to { transform: translateY(105vh) rotate(360deg); }
+    }
+
+    .app {
+      position: relative; z-index: 1;
+      max-width: 440px; margin: 0 auto; padding: 16px;
+      display: flex; flex-direction: column; align-items: center;
+    }
+
+    .header { text-align: center; margin-bottom: 10px; }
+    .header h1 { font-size: 22px; font-weight: 800; letter-spacing: 0.2px; }
+    .header p { font-size: 13px; color: #a8bddc; margin-top: 4px; }
+
+    .tree-box {
+      position: relative; width: 320px; height: 390px;
+      margin: 4px auto 12px;
+    }
+    svg.tree-svg { width: 100%; height: 100%; filter: drop-shadow(0 12px 24px rgba(0,0,0,0.45)); }
+
+    .star-glow { transition: all 0.5s ease; }
+    .star-on { filter: drop-shadow(0 0 14px #ffd54f); fill: #ffd54f; }
+    .star-off { fill: #55647c; }
+
+    .ornament-item {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.14);
+      backdrop-filter: blur(4px);
+      border: 1.5px solid rgba(255,255,255,0.35);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 19px; cursor: pointer;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+      transition: transform 0.2s;
+      animation: popIn 0.35s ease;
+    }
+    .ornament-item:active { transform: translate(-50%, -50%) scale(1.18); }
+    .ornament-item.top-score {
+      border-color: #ffd54f;
+      box-shadow: 0 0 14px rgba(255, 213, 79, 0.75);
+    }
+    @keyframes popIn {
+      from { transform: translate(-50%, -50%) scale(0.2); opacity: 0; }
+      to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    }
+
+    .card {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      padding: 16px;
+      backdrop-filter: blur(10px);
+    }
+
+    .progress-bar {
+      width: 100%; height: 6px; background: rgba(255,255,255,0.12);
+      border-radius: 99px; overflow: hidden; margin-bottom: 12px;
+    }
+    .progress-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #34d399, #fbbf24);
+      transition: width 0.3s ease;
+    }
+
+    .q-counter { font-size: 12px; color: #93c5fd; font-weight: 700; margin-bottom: 6px; }
+    .q-text { font-size: 17px; font-weight: 700; line-height: 1.35; margin-bottom: 14px; }
+
+    .options { display: flex; flex-direction: column; gap: 9px; }
+    .opt-btn {
+      width: 100%; text-align: left;
+      padding: 13px 14px; border-radius: 13px;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: rgba(255,255,255,0.06);
+      color: #fff; font-size: 14px; font-weight: 600;
+      cursor: pointer; transition: 0.18s;
+    }
+    .opt-btn:active { transform: scale(0.98); background: rgba(52, 211, 153, 0.25); }
+
+    .icon-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0;
+    }
+    .icon-pick {
+      font-size: 28px; padding: 12px; border-radius: 14px;
+      background: rgba(255,255,255,0.07);
+      border: 2px solid transparent; cursor: pointer;
+    }
+    .icon-pick.selected {
+      border-color: #fbbf24; background: rgba(251, 191, 36, 0.18);
+    }
+
+    .btn {
+      width: 100%; padding: 14px; border: none; border-radius: 14px;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      margin-top: 10px; transition: 0.18s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff; }
+    .btn-gold { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; }
+    .btn-secondary { background: rgba(255,255,255,0.12); color: #e2e8f0; }
+
+    .list-title { font-size: 14px; font-weight: 700; margin: 16px 0 8px; color: #cbd5e1; }
+    .friend-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; border-radius: 12px;
+      background: rgba(255,255,255,0.06); margin-bottom: 7px;
+      font-size: 14px;
+    }
+    .friend-left { display: flex; align-items: center; gap: 10px; }
+    .score-badge {
+      padding: 4px 9px; border-radius: 99px; font-weight: 800; font-size: 12px;
+      background: rgba(34, 197, 94, 0.2); color: #86efac;
+    }
+    .score-badge.perfect { background: rgba(251, 191, 36, 0.25); color: #fde047; }
+
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #1e293b; border: 1px solid rgba(255,255,255,0.2);
+      color: #fff; padding: 11px 18px; border-radius: 14px;
+      font-size: 14px; font-weight: 600; z-index: 99;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      display: none;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="snow-container" id="snow"></div>
+
+  <div class="app">
+    <div class="header">
+      <h1 id="mainTitle">🎄 Yangi yil archasi</h1>
+      <p id="subTitle">10 ta savolga javob ber va archangni beza</p>
+    </div>
+
+    <div class="tree-box" id="treeBox">
+      <svg class="tree-svg" viewBox="0 0 320 390">
+        <rect x="142" y="330" width="36" height="46" rx="6" fill="#6b3e26" />
+        <ellipse cx="160" cy="376" rx="95" ry="12" fill="rgba(255,255,255,0.18)" />
+        <polygon points="160,55 92,165 228,165" fill="#166534" />
+        <polygon points="160,115 68,245 252,245" fill="#15803d" />
+        <polygon points="160,185 42,335 278,335" fill="#14532d" />
+        <g id="lightsLayer"></g>
+        <polygon id="treeStar" class="star-glow star-off"
+          points="160,14 167,34 188,34 171,46 177,66 160,54 143,66 149,46 132,34 153,34" />
+      </svg>
+      <div id="ornamentsLayer"></div>
+    </div>
+
+    <div class="card hidden" id="quizCard">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="q-counter" id="qCounter">1 / 10</div>
+      <div class="q-text" id="qText"></div>
+      <div class="options" id="optionsBox"></div>
+    </div>
+
+    <div class="card hidden" id="pickIconCard">
+      <div class="q-text" style="text-align:center;">O‘yinchog‘ingni tanla 🎁</div>
+      <p style="font-size:13px; color:#a8bddc; text-align:center;">
+        Nechta to‘g‘ri topsang, shuncha balandda osiladi!
+      </p>
+      <div class="icon-grid" id="iconGrid"></div>
+      <button class="btn btn-primary" onclick="startFriendQuiz()">Boshlash ▶️</button>
+    </div>
+
+    <div class="card hidden" id="treeViewCard">
+      <div id="ownerActions" class="hidden">
+        <button class="btn btn-primary" onclick="shareTree()">📤 Do‘stlarga ulashish</button>
+        <button class="btn btn-secondary" onclick="copyLink()">🔗 Havolani nusxalash</button>
+        <button class="btn btn-secondary" onclick="startCreateMode()" style="font-size:13px; opacity:0.85;">🔄 Qaytadan tuzish</button>
+      </div>
+
+      <div id="friendActions" class="hidden">
+        <button class="btn btn-gold" id="playBtn" onclick="openIconPicker()">🎁 O‘yinchoq osish (o‘ynash)</button>
+        <button class="btn btn-secondary" onclick="goToMyTree()">🎄 O‘z archamni yasash</button>
+      </div>
+
+      <div class="list-title" id="listTitle">Osilgan o‘yinchoqlar (0)</div>
+      <div id="friendsList"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const user = tg?.initDataUnsafe?.user || {
+      id: Number(localStorage.getItem("demo_uid") || (() => {
+        const r = Math.floor(100000 + Math.random() * 900000);
+        localStorage.setItem("demo_uid", r);
+        return r;
+      })()),
+      first_name: "Foydalanuvchi"
+    };
+
+    const QUESTIONS = [
+      { q: "Yangi yil dasturxonida eng sevimli taoming?", a: ["Olivye salati 🥗", "Osh 🍛", "Manti / Somsa 🥟", "Shirinliklar 🍰"] },
+      { q: "Yangi yil kechasini qayerda o‘tkazishni yoqtirasan?", a: ["Uyda oila bilan 🏠", "Do‘stlar davrasida 🎉", "Ko‘chada sayr qilib ❄️", "Uxlab qolaman 😅"] },
+      { q: "Seningcha eng zo‘r sovg‘a nima?", a: ["Yangi gadjet 📱", "Naqd pul 💸", "Kiyim-kechak 👟", "Kutilmagan syurpriz 🎁"] },
+      { q: "Qishda nima qilish eng mazza?", a: ["Qorbo‘ron o‘ynash ⛄", "Issiq choy ichib kino ko‘rish 🎬", "Tashqarida sayr qilish 🧣", "Uyda o‘yin o‘ynash 🎮"] },
+      { q: "Qaysi ichimlikni ko‘proq yaxshi ko‘rasan?", a: ["Kola / Pepsi 🥤", "Issiq choy 🍵", "Kofe ☕", "Mevali sharbat 🧃"] },
+      { q: "Bo‘sh vaqtingda ko‘pincha nima qilasan?", a: ["Telefon / ijtimoiy tarmoq 📲", "Kino / anime ko‘rish 🍿", "O‘yin o‘ynash 🕹️", "Do‘stlar bilan yurish 🚶"] },
+      { q: "Xarakteringni qaysi so‘z yaxshiroq ta’riflaydi?", a: ["Quvnoq va hazilkash 😄", "Sokin va og‘ir-bosiq 😌", "Qiziqqon va tez 🔥", "Sirli va kamgap 🕶️"] },
+      { q: "Qaysi fasl senga eng ko‘p yoqadi?", a: ["Qish ❄️", "Bahor 🌸", "Yoz ☀️", "Kuz 🍂"] },
+      { q: "Kelasi yildagi eng katta maqsading nima?", a: ["O‘qishda zo‘r natija 📚", "Ko‘p pul topish 💰", "Sayohat qilish ✈️", "Yangi tajribalar 🚀"] },
+      { q: "Sehrli tayoqchang bo‘lsa, birinchi nima qilarding?", a: ["Cheksiz pul so‘rardim 💎", "Vaqtni orqaga qaytarardim ⏳", "Dunyo bo‘ylab uchardim 🌍", "Hamma orzularimni bajarardim ✨"] }
+    ];
+
+    const ICONS = ["🔴", "🟡", "🔵", "🟣", "❄️", "🔔", "🧸", "🎀"];
+    const LIGHT_COORDS = [
+      [145, 105], [175, 115], [130, 155], [190, 160],
+      [115, 205], [160, 210], [205, 215], [95, 275], [160, 285], [225, 280]
+    ];
+
+    let mode = "create";
+    let currentTree = null;
+    let botUsername = "";
+    let step = 0;
+    let answers = [];
+    let selectedIcon = ICONS[0];
+
+    (function initSnow() {
+      const box = document.getElementById("snow");
+      for (let i = 0; i < 28; i++) {
+        const s = document.createElement("div");
+        s.className = "snowflake";
+        s.textContent = "❄";
+        s.style.left = Math.random() * 100 + "vw";
+        s.style.fontSize = (8 + Math.random() * 10) + "px";
+        s.style.animationDuration = (5 + Math.random() * 7) + "s";
+        s.style.animationDelay = (-Math.random() * 10) + "s";
+        box.appendChild(s);
+      }
+    })();
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.style.display = "none", 2600);
+    }
+
+    function renderLights(count) {
+      const g = document.getElementById("lightsLayer");
+      g.innerHTML = "";
+      const colors = ["#fde047", "#f87171", "#60a5fa", "#c084fc", "#34d399"];
+      for (let i = 0; i < Math.min(count, LIGHT_COORDS.length); i++) {
+        const [cx, cy] = LIGHT_COORDS[i];
+        const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        c.setAttribute("cx", cx);
+        c.setAttribute("cy", cy);
+        c.setAttribute("r", 4.5);
+        c.setAttribute("fill", colors[i % colors.length]);
+        g.appendChild(c);
+      }
+      const star = document.getElementById("treeStar");
+      star.classList.toggle("star-on", count >= 10);
+      star.classList.toggle("star-off", count < 10);
+    }
+
+    function renderOrnaments(ornaments) {
+      const layer = document.getElementById("ornamentsLayer");
+      layer.innerHTML = "";
+
+      const byScore = {};
+      ornaments.forEach(o => {
+        byScore[o.score] = byScore[o.score] || [];
+        byScore[o.score].push(o);
+      });
+
+      Object.keys(byScore).forEach(scoreKey => {
+        const s = Number(scoreKey);
+        const list = byScore[s];
+        const baseY = 320 - (s / 10) * 234;
+        const maxSpread = Math.max(18, ((baseY - 65) / 260) * 95);
+
+        list.forEach((o, idx) => {
+          const offset = list.length === 1
+            ? 0
+            : ((idx / (list.length - 1)) * 2 - 1) * maxSpread;
+          const x = 160 + offset;
+          const y = baseY + (idx % 2 === 0 ? 0 : 8);
+
+          const el = document.createElement("div");
+          el.className = "ornament-item" + (o.score === 10 ? " top-score" : "");
+          el.style.left = x + "px";
+          el.style.top = y + "px";
+          el.textContent = o.icon;
+          el.onclick = () => showToast(`${o.icon} ${o.friend_name} — ${o.score}/10`);
+          layer.appendChild(el);
+        });
+      });
+
+      document.getElementById("listTitle").textContent = `Osilgan o‘yinchoqlar (${ornaments.length})`;
+      const listEl = document.getElementById("friendsList");
+      if (!ornaments.length) {
+        listEl.innerHTML = `<p style="font-size:13px; color:#94a3b8;">Hali hech kim o‘yinchoq osmadi. Havolani do‘stlaringizga yuboring!</p>`;
+        return;
+      }
+      listEl.innerHTML = ornaments.map(o => `
+        <div class="friend-row">
+          <div class="friend-left">
+            <span style="font-size:20px;">${o.icon}</span>
+            <span>${o.friend_name}</span>
+          </div>
+          <span class="score-badge ${o.score === 10 ? 'perfect' : ''}">${o.score}/10</span>
+        </div>
+      `).join("");
+    }
+
+    function hideAllCards() {
+      ["quizCard", "pickIconCard", "treeViewCard"].forEach(id =>
+        document.getElementById(id).classList.add("hidden")
+      );
+    }
+
+    function startCreateMode() {
+      mode = "create";
+      step = 0;
+      answers = [];
+      document.getElementById("ornamentsLayer").innerHTML = "";
+      document.getElementById("mainTitle").textContent = "🎄 O‘z archangni beza";
+      document.getElementById("subTitle").textContent = "10 ta savolga javob ber — har javobda chiroq yonadi";
+      hideAllCards();
+      document.getElementById("quizCard").classList.remove("hidden");
+      renderLights(0);
+      renderQuestion();
+    }
+
+    function openIconPicker() {
+      hideAllCards();
+      document.getElementById("pickIconCard").classList.remove("hidden");
+      const grid = document.getElementById("iconGrid");
+      grid.innerHTML = ICONS.map(ic => `
+        <button class="icon-pick ${ic === selectedIcon ? 'selected' : ''}" onclick="selectIcon('${ic}')">${ic}</button>
+      `).join("");
+    }
+
+    function selectIcon(ic) {
+      selectedIcon = ic;
+      openIconPicker();
+    }
+
+    function startFriendQuiz() {
+      mode = "play";
+      step = 0;
+      answers = [];
+      hideAllCards();
+      document.getElementById("quizCard").classList.remove("hidden");
+      document.getElementById("subTitle").textContent = `${currentTree.owner_name} haqida nechta to‘g‘ri topasan?`;
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const qObj = QUESTIONS[step];
+      document.getElementById("qCounter").textContent = `${step + 1} / 10`;
+      document.getElementById("progressFill").style.width = ((step / 10) * 100) + "%";
+      document.getElementById("qText").textContent = qObj.q;
+
+      const box = document.getElementById("optionsBox");
+      box.innerHTML = qObj.a.map((opt, idx) => `
+        <button class="opt-btn" onclick="chooseAnswer(${idx})">${opt}</button>
+      `).join("");
+    }
+
+    async function chooseAnswer(idx) {
+      answers.push(idx);
+      step++;
+      if (mode === "create") renderLights(step);
+
+      if (step < QUESTIONS.length) {
+        renderQuestion();
+        return;
+      }
+
+      document.getElementById("progressFill").style.width = "100%";
+
+      if (mode === "create") {
+        const res = await fetch("/api/tree", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            owner_id: user.id,
+            owner_name: user.first_name,
+            answers
+          })
+        });
+        const data = await res.json();
+        showToast("✨ Archang tayyor! Endi do‘stlaringga yubor");
+        loadTree(data.code);
+      } else {
+        const res = await fetch(`/api/tree/${currentTree.code}/play`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            friend_id: user.id,
+            friend_name: user.first_name,
+            icon: selectedIcon,
+            answers
+          })
+        });
+        const data = await res.json();
+        showToast(`🎉 Natijang: ${data.score}/10! O‘yinchog‘ing osildi`);
+        loadTree(currentTree.code);
+      }
+    }
+
+    async function loadTree(code) {
+      const res = await fetch(`/api/tree/${code}`);
+      if (!res.ok) {
+        showToast("Archa topilmadi");
+        startCreateMode();
+        return;
+      }
+      currentTree = await res.json();
+      botUsername = currentTree.bot_username || "";
+
+      hideAllCards();
+      document.getElementById("treeViewCard").classList.remove("hidden");
+      renderLights(10);
+      renderOrnaments(currentTree.ornaments);
+
+      const isOwner = Number(currentTree.owner_id) === Number(user.id);
+      document.getElementById("mainTitle").textContent = `🎄 ${currentTree.owner_name} archasi`;
+      document.getElementById("subTitle").textContent = isOwner
+        ? "Havolani yubor — do‘stlaring o‘yinchoq ossin!"
+        : "10/10 topsang, yulduzning tagida turasan ✨";
+
+      document.getElementById("ownerActions").classList.toggle("hidden", !isOwner);
+      document.getElementById("friendActions").classList.toggle("hidden", isOwner);
+    }
+
+    function getShareUrl() {
+      if (botUsername) {
+        return `https://t.me/${botUsername}?start=${currentTree.code}`;
+      }
+      return `${window.location.origin}?tree=${currentTree.code}`;
+    }
+
+    function shareTree() {
+      const link = getShareUrl();
+      const text = `🎄 Meni qanchalik yaxshi bilasan? 10 ta savolga javob berib, Yangi yil archamga o‘yinchoq os! 10/10 topgan yulduzning tagida turadi ✨`;
+      const shareLink = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+      if (tg) tg.openTelegramLink(shareLink);
+      else window.open(shareLink, "_blank");
+    }
+
+    function copyLink() {
+      navigator.clipboard.writeText(getShareUrl());
+      showToast("🔗 Havola nusxalandi!");
+    }
+
+    async function goToMyTree() {
+      const res = await fetch(`/api/my-tree/${user.id}`);
+      const data = await res.json();
+      if (data.code) loadTree(data.code);
+      else startCreateMode();
+    }
+
+    (async function init() {
+      const params = new URLSearchParams(window.location.search);
+      const treeCode = params.get("tree") || tg?.initDataUnsafe?.start_param;
+
+      if (treeCode) {
+        loadTree(treeCode);
+      } else {
+        await goToMyTree();
+      }
+    })();
+  </script>
+</body>
+</html>
