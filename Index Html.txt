@@ -1,0 +1,1440 @@
+&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;uz&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;UTF-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no&quot;&gt;
+&lt;title&gt;PAUK ARCHA — v4.0 Ultimate&lt;/title&gt;
+&lt;script src=&quot;https://telegram.org/js/telegram-web-app.js&quot;&gt;&lt;/script&gt;
+&lt;script src=&quot;https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js&quot;&gt;&lt;/script&gt;
+&lt;style&gt;
+  :root {
+    --bg: #060812;
+    --card: rgba(16, 22, 40, 0.9);
+    --card-border: rgba(255, 42, 75, 0.25);
+    --accent: #ff2a4b;
+    --gold: #ffd166;
+    --cyan: #38bdf8;
+    --dia: #60a5fa;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  body.season-winter { --accent: #38bdf8; --card-border: rgba(56,189,248,0.35); }
+  body.season-autumn { --accent: #f97316; --card-border: rgba(249,115,22,0.35); }
+  body.season-summer { --accent: #eab308; --card-border: rgba(234,179,8,0.35); }
+  body.season-spring { --accent: #ec4899; --card-border: rgba(236,72,153,0.35); }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: radial-gradient(circle at top, #181028 0%, var(--bg) 65%);
+    color: var(--text); min-height: 100vh; padding-bottom: 80px; overflow-x: hidden;
+  }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(6, 8, 18, 0.94); backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255,255,255,0.08); padding: 10px 12px;
+  }
+  .top-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .brand { font-weight: 900; font-size: 16px; display: flex; align-items: center; gap: 5px; }
+  .brand span { color: var(--accent); }
+  .top-pills { display: flex; align-items: center; gap: 5px; }
+  .coin-pill {
+    background: rgba(255,209,102,0.14); border: 1px solid rgba(255,209,102,0.4);
+    color: var(--gold); font-weight: 800; font-size: 12px; padding: 4px 8px; border-radius: 99px;
+  }
+  .dia-pill {
+    background: rgba(96,165,250,0.15); border: 1px solid rgba(96,165,250,0.45);
+    color: #93c5fd; font-weight: 800; font-size: 12px; padding: 4px 8px; border-radius: 99px; cursor: pointer;
+  }
+  .icon-btn {
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12);
+    color: #fff; border-radius: 10px; padding: 5px 8px; font-size: 13px; cursor: pointer;
+  }
+  .countdown-bar {
+    margin-top: 7px; display: flex; justify-content: space-between; align-items: center;
+    background: linear-gradient(90deg, rgba(255,42,75,0.16), rgba(56,189,248,0.12));
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 5px 10px; font-size: 11.5px;
+  }
+  .cd-nums { font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+
+  .page { display: none; padding: 12px 13px; max-width: 540px; margin: 0 auto; animation: fadeIn .2s ease; }
+  .page.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+
+  .card {
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 18px; padding: 13px; margin-bottom: 11px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  }
+  .card h3 { margin: 0 0 8px; font-size: 15.5px; display: flex; align-items: center; gap: 6px; }
+  .muted { color: var(--muted); font-size: 12px; margin: 0; }
+
+  #tree-canvas-wrap {
+    width: 100%; height: 370px; border-radius: 20px; overflow: hidden; position: relative;
+    border: 1px solid var(--card-border); background: radial-gradient(circle at 50% 35%, #162447, #04060e);
+    touch-action: none; margin-bottom: 10px;
+  }
+  .tree-hint {
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.58); padding: 4px 10px; border-radius: 99px; font-size: 11px; color: #cbd5e1;
+    pointer-events: none; white-space: nowrap;
+  }
+
+  .orn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 8px; }
+  .orn-btn {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+    color: #fff; border-radius: 12px; padding: 8px 5px; font-size: 11.5px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center;
+  }
+  .orn-btn.active { border-color: var(--gold); background: rgba(255,209,102,0.14); }
+  .orn-btn:active { transform: scale(0.96); }
+
+  .sec-pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+  .sec-pills::-webkit-scrollbar { display: none; }
+  .pill {
+    flex: 0 0 auto; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+    color: #cbd5e1; border-radius: 99px; padding: 7px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .games-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+  .game-card {
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 15px; padding: 11px 9px; cursor: pointer; display: flex; flex-direction: column; gap: 4px;
+  }
+  .gc-icon { font-size: 27px; }
+  .gc-name { font-weight: 700; font-size: 13px; }
+  .gc-desc { font-size: 11px; color: var(--muted); line-height: 1.3; }
+
+  .pauk-btn {
+    background: linear-gradient(135deg, var(--accent), #b91c1c);
+    color: #fff; border: none; border-radius: 12px; padding: 10px 12px;
+    font-weight: 700; font-size: 13px; cursor: pointer;
+  }
+  .pauk-btn.sec { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.18); }
+  .pauk-btn.blue { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+  .pauk-input, .pauk-textarea {
+    width: 100%; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.15);
+    color: #fff; border-radius: 12px; padding: 9px 11px; font-size: 13px; outline: none; font-family: inherit;
+  }
+  .pauk-textarea { min-height: 76px; resize: vertical; }
+
+  .daily-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin: 10px 0; }
+  .day-box { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 13px; padding: 9px 5px; text-align: center; font-size: 11.5px; }
+  .day-box.claimed { border-color: #22c55e; background: rgba(34,197,94,0.14); }
+  .day-box.today { border-color: var(--gold); box-shadow: 0 0 12px rgba(255,209,102,0.35); }
+
+  .lb-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 11px; background: rgba(255,255,255,0.04); margin-bottom: 6px; font-size: 12.5px; }
+  .lb-rank { font-weight: 800; width: 28px; color: var(--gold); }
+  .letter-item, .sugg-item { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 13px; padding: 10px; margin-bottom: 8px; }
+  .vote-btn { background: rgba(255,42,75,0.18); border: 1px solid var(--accent); color: #fff; border-radius: 99px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .vote-btn.voted { background: var(--accent); }
+
+  .emoji-grid-77 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; max-height: 310px; overflow-y: auto; padding-right: 2px; }
+  .em-card { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 7px 4px; text-align: center; cursor: pointer; }
+  .em-card.owned { border-color: #22c55e; background: rgba(34,197,94,0.12); }
+
+  .modal-bg { position: fixed; inset: 0; z-index: 100; background: rgba(4, 6, 14, 0.95); display: none; flex-direction: column; padding: 12px; overflow-y: auto; }
+  .modal-bg.open { display: flex; }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .game-hud { display: flex; justify-content: space-between; width: 100%; max-width: 340px; background: rgba(255,255,255,0.07); padding: 8px 12px; border-radius: 12px; font-size: 13px; margin: 0 auto 8px; }
+  .g-ctrl-btn { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 10px 12px; border-radius: 12px; font-weight: 700; font-size: 13px; cursor: pointer; flex: 1; min-width: 68px; }
+  .clk-big-btn { width: 210px; height: 210px; border-radius: 50%; margin: 20px auto; display: block; background: radial-gradient(circle, #ff2a4b, #7f1d1d); color: #fff; border: 4px solid var(--gold); font-size: 24px; font-weight: 900; cursor: pointer; }
+  .p2-split { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 340px; margin: 0 auto; }
+  .p2-pad { padding: 32px 12px; border-radius: 16px; border: none; font-size: 17px; font-weight: 900; color: #fff; cursor: pointer; }
+  .p2-top { background: linear-gradient(135deg, #ef4444, #991b1b); transform: rotate(180deg); }
+  .p2-bot { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+  .p2-row { display: flex; gap: 8px; justify-content: center; }
+  .rps-b { font-size: 32px; padding: 12px 18px; border-radius: 14px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); cursor: pointer; }
+  .tug-track { height: 130px; background: rgba(255,255,255,0.06); border-radius: 14px; position: relative; }
+  .tug-marker { position: absolute; left: 50%; transform: translate(-50%,-50%); font-size: 28px; transition: top .08s; }
+  .react-mid { padding: 16px; border-radius: 14px; background: #334155; text-align: center; font-weight: 800; font-size: 15px; }
+  .ttt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 280px; margin: 12px auto; }
+  .ttt-cell { aspect-ratio: 1; font-size: 32px; font-weight: 900; border-radius: 14px; background: rgba(255,255,255,0.08); color: #fff; border: 1px solid rgba(255,255,255,0.16); cursor: pointer; }
+  .c4-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; max-width: 330px; margin: 10px auto; background: #1e3a8a; padding: 8px; border-radius: 14px; }
+  .c4-cell { aspect-ratio: 1; border-radius: 50%; border: none; background: #0f172a; font-size: 20px; cursor: pointer; }
+  .mem-grid, .g2048-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-width: 300px; margin: 10px auto; }
+  .mem-card, .g2048-cell { aspect-ratio: 1; border-radius: 12px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.16); color: #fff; font-size: 20px; font-weight: 800; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .mem-card.done { background: rgba(34,197,94,0.25); border-color: #22c55e; }
+  .ms-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; max-width: 310px; margin: 10px auto; }
+  .ms-cell { aspect-ratio: 1; border-radius: 8px; background: rgba(255,255,255,0.12); border: none; color: #fff; font-size: 18px; font-weight: 700; cursor: pointer; }
+  .ms-cell.open { background: rgba(255,255,255,0.04); }
+  .ms-cell.sel, .ch-cell.sel, .tube.sel { outline: 2px solid var(--gold); }
+  .mz-grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px; max-width: 300px; margin: 10px auto; }
+  .mz-cell { aspect-ratio: 1; background: rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .mz-cell.wall { background: #334155; }
+  .chess-grid { display: grid; grid-template-columns: repeat(8, 1fr); max-width: 320px; margin: 8px auto; border: 2px solid #475569; }
+  .ch-cell { aspect-ratio: 1; border: none; font-size: 20px; padding: 0; cursor: pointer; }
+  .ch-cell.light { background: #e2e8f0; color: #0f172a; }
+  .ch-cell.dark { background: #475569; color: #fff; }
+  .hm-word { text-align: center; font-size: 26px; font-weight: 900; letter-spacing: 5px; margin: 14px 0; }
+  .hm-kb { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; max-width: 330px; margin: 0 auto; }
+  .kb-key { width: 34px; height: 38px; border-radius: 8px; border: none; background: rgba(255,255,255,0.14); color: #fff; font-weight: 700; cursor: pointer; }
+  .wd-rows { display: flex; flex-direction: column; gap: 6px; align-items: center; margin: 10px 0; }
+  .wd-row { display: flex; gap: 6px; }
+  .wd-box { width: 42px; height: 42px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 18px; }
+  .wd-g { background: #16a34a; } .wd-y { background: #ca8a04; } .wd-b { background: #334155; }
+  .tubes-row { display: flex; gap: 12px; justify-content: center; margin: 20px 0; }
+  .tube { width: 56px; height: 145px; border-radius: 0 0 28px 28px; border: 2px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.05); display: flex; flex-direction: column-reverse; align-items: center; gap: 6px; padding: 8px 0; font-size: 26px; cursor: pointer; }
+  .quiz-box, .pet-box { max-width: 340px; margin: 8px auto; text-align: center; background: rgba(255,255,255,0.05); padding: 14px; border-radius: 16px; }
+  .quiz-opts { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
+  .race-bar { height: 18px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; margin: 8px 0; }
+  .rb-fill { height: 100%; background: var(--accent); transition: width .15s; }
+  .rb-fill.blue { background: var(--cyan); }
+
+  .bnav {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
+    background: rgba(6, 8, 18, 0.97); backdrop-filter: blur(12px);
+    border-top: 1px solid rgba(255,255,255,0.1);
+    display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px 3px 8px;
+  }
+  .bnav button { background: none; border: none; color: var(--muted); font-size: 9.5px; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
+  .bnav button span { font-size: 18px; }
+  .bnav button.active { color: var(--accent); }
+
+  .toast { position: fixed; top: 68px; left: 50%; transform: translateX(-50%); z-index: 220; background: #16a34a; color: #fff; padding: 9px 15px; border-radius: 99px; font-weight: 700; font-size: 12.5px; display: none; box-shadow: 0 8px 24px rgba(0,0,0,0.45); white-space: nowrap; }
+  .thanks-pop { position: fixed; inset: 0; z-index: 250; background: rgba(0,0,0,0.82); display: none; align-items: center; justify-content: center; padding: 20px; }
+  .thanks-pop.show { display: flex; }
+  .thanks-card { background: linear-gradient(135deg, #1e1b4b, #3b0764); border: 2px solid var(--gold); border-radius: 22px; padding: 22px; text-align: center; max-width: 330px; width: 100%; }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+
+&lt;div class=&quot;topbar&quot;&gt;
+  &lt;div class=&quot;top-row&quot;&gt;
+    &lt;div class=&quot;brand&quot;&gt;🎄🕷 &lt;span&gt;PAUK&lt;/span&gt; ARCHA&lt;/div&gt;
+    &lt;div class=&quot;top-pills&quot;&gt;
+      &lt;div class=&quot;coin-pill&quot;&gt;🪙 &lt;span id=&quot;ui-coins&quot;&gt;150&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;dia-pill&quot; onclick=&quot;openShopTab()&quot;&gt;💎 &lt;span id=&quot;ui-diamonds&quot;&gt;5&lt;/span&gt; +&lt;/div&gt;
+      &lt;button class=&quot;icon-btn&quot; id=&quot;btn-audio&quot;&gt;🔇&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;countdown-bar&quot;&gt;
+    &lt;span&gt;🎆 2027-Yilgacha:&lt;/span&gt;
+    &lt;span class=&quot;cd-nums&quot; id=&quot;ui-countdown&quot;&gt;--k : --s : --d : --s&lt;/span&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;!-- 1. PREMIUM 3D ARCHA --&gt;
+&lt;section id=&quot;page-tree&quot; class=&quot;page active&quot;&gt;
+  &lt;div id=&quot;tree-canvas-wrap&quot;&gt;
+    &lt;div class=&quot;tree-hint&quot;&gt;👆 Aylantirish | 🔍 Yaqinlashtirish: + / -&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div style=&quot;display:flex;gap:5px;margin-bottom:10px;&quot;&gt;
+    &lt;button class=&quot;pauk-btn&quot; style=&quot;flex:1;padding:8px 5px;font-size:11.5px;&quot; onclick=&quot;launchFireworks()&quot;&gt;🎆 Salut&lt;/button&gt;
+    &lt;button class=&quot;pauk-btn sec&quot; style=&quot;flex:1;padding:8px 5px;font-size:11.5px;&quot; onclick=&quot;snapshotTree()&quot;&gt;📸 Rasm&lt;/button&gt;
+    &lt;button class=&quot;pauk-btn sec&quot; style=&quot;flex:1;padding:8px 5px;font-size:11.5px;&quot; onclick=&quot;zoomTree(-0.7)&quot;&gt;🔍+&lt;/button&gt;
+    &lt;button class=&quot;pauk-btn sec&quot; style=&quot;flex:1;padding:8px 5px;font-size:11.5px;&quot; onclick=&quot;zoomTree(0.7)&quot;&gt;🔍-&lt;/button&gt;
+  &lt;/div&gt;
+
+  &lt;!-- BAND 2, 3, 4: 11+33 QUIZ TREE --&gt;
+  &lt;div class=&quot;card&quot; style=&quot;border-color:rgba(255,209,102,0.45);&quot;&gt;
+    &lt;h3&gt;🎄 Do‘stlar Testi (11 savol + 33 zaxira)&lt;/h3&gt;
+    &lt;p class=&quot;muted&quot; id=&quot;qt-status&quot;&gt;11 ta savol tuzing — do‘stingiz qancha ko‘p topsa, ismli o‘yinchog‘i 3D archangizda shuncha balandroqqa osiladi!&lt;/p&gt;
+    &lt;div style=&quot;display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;&quot;&gt;
+      &lt;button class=&quot;pauk-btn&quot; style=&quot;flex:1;&quot; onclick=&quot;openQuizTreeCreator()&quot;&gt;📝 11 savolni tuzish&lt;/button&gt;
+      &lt;button class=&quot;pauk-btn blue&quot; style=&quot;flex:1;&quot; onclick=&quot;shareTreeCard()&quot;&gt;📤 Chiroyli ulashish&lt;/button&gt;
+    &lt;/div&gt;
+    &lt;div style=&quot;display:flex;gap:6px;margin-top:8px;&quot;&gt;
+      &lt;input id=&quot;qt-friend-id&quot; class=&quot;pauk-input&quot; type=&quot;number&quot; placeholder=&quot;Do‘st ID si (archasini bezash)&quot;&gt;
+      &lt;button class=&quot;pauk-btn sec&quot; onclick=&quot;openFriendQuizTree()&quot;&gt;🎄 Kirish&lt;/button&gt;
+    &lt;/div&gt;
+    &lt;div id=&quot;qt-friends-list&quot; style=&quot;margin-top:8px;&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;!-- BAND 6: 9 TREE DESIGNS --&gt;
+  &lt;div class=&quot;card&quot;&gt;
+    &lt;h3&gt;🎨 9 xil 3D Archa Dizaynlari (2 Free + 7 PRO)&lt;/h3&gt;
+    &lt;div class=&quot;orn-grid&quot; id=&quot;skins-grid&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;!-- BAND 6: 3 ATMOSPHERES + MP3 --&gt;
+  &lt;div class=&quot;card&quot;&gt;
+    &lt;h3&gt;🌌 Atmosfera (Free / 17💎 / 19💎) va MP3&lt;/h3&gt;
+    &lt;div class=&quot;orn-grid&quot; id=&quot;atmos-grid&quot; style=&quot;margin-bottom:9px;&quot;&gt;&lt;/div&gt;
+    &lt;div style=&quot;display:flex;gap:6px;align-items:center;&quot;&gt;
+      &lt;label class=&quot;pauk-btn sec&quot; style=&quot;flex:1;text-align:center;font-size:12px;cursor:pointer;&quot;&gt;
+        🎵 Telefondan MP3 tanlash
+        &lt;input type=&quot;file&quot; accept=&quot;audio/*&quot; style=&quot;display:none;&quot; onchange=&quot;loadCustomMP3(this)&quot;&gt;
+      &lt;/label&gt;
+      &lt;button class=&quot;pauk-btn&quot; id=&quot;btn-mp3-toggle&quot; style=&quot;font-size:12px;&quot; onclick=&quot;toggleCustomMP3()&quot; disabled&gt;▶️ Play&lt;/button&gt;
+    &lt;/div&gt;
+    &lt;audio id=&quot;custom-mp3-player&quot; loop&gt;&lt;/audio&gt;
+  &lt;/div&gt;
+
+  &lt;div class=&quot;card&quot;&gt;
+    &lt;h3&gt;✨ Archani qo‘lda bezash&lt;/h3&gt;
+    &lt;div class=&quot;orn-grid&quot;&gt;
+      &lt;button class=&quot;orn-btn&quot; onclick=&quot;addOrnament(&#39;ball&#39;,&#39;#ff2a4b&#39;,20)&quot;&gt;&lt;span&gt;🔴&lt;/span&gt;PAUK Shar&lt;small&gt;20 🪙&lt;/small&gt;&lt;/button&gt;
+      &lt;button class=&quot;orn-btn&quot; onclick=&quot;addOrnament(&#39;star&#39;,&#39;#ffd166&#39;,35)&quot;&gt;&lt;span&gt;⭐&lt;/span&gt;Yulduz&lt;small&gt;35 🪙&lt;/small&gt;&lt;/button&gt;
+      &lt;button class=&quot;orn-btn&quot; onclick=&quot;addOrnament(&#39;gift&#39;,&#39;#22c55e&#39;,40)&quot;&gt;&lt;span&gt;🎁&lt;/span&gt;Sovg‘a&lt;small&gt;40 🪙&lt;/small&gt;&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/section&gt;
+
+&lt;!-- 2. O&#39;YINLAR (7 BO&#39;LIM) --&gt;
+&lt;section id=&quot;page-games&quot; class=&quot;page&quot;&gt;
+  &lt;div class=&quot;sec-pills&quot; id=&quot;game-sec-pills&quot;&gt;
+    &lt;button class=&quot;pill active&quot; data-sec=&quot;group&quot;&gt;1. Guruh (3)&lt;/button&gt;
+    &lt;button class=&quot;pill&quot; data-sec=&quot;records&quot;&gt;2. Rekord (7)&lt;/button&gt;
+    &lt;button class=&quot;pill&quot; data-sec=&quot;twoPlayer&quot;&gt;3. 2 Kishilik (11)&lt;/button&gt;
+    &lt;button class=&quot;pill&quot; data-sec=&quot;seasons&quot;&gt;4. Fasllar (20)&lt;/button&gt;
+    &lt;button class=&quot;pill&quot; data-sec=&quot;solo&quot;&gt;5. Solo (17)&lt;/button&gt;
+    &lt;button class=&quot;pill&quot; data-sec=&quot;online&quot;&gt;6. Online (15)&lt;/button&gt;
+    &lt;button class=&quot;pill&quot; data-sec=&quot;suggest&quot;&gt;7. Murojaat&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;div id=&quot;games-content&quot;&gt;&lt;/div&gt;
+&lt;/section&gt;
+
+&lt;!-- 3. REYTING &amp; KLANLAR --&gt;
+&lt;section id=&quot;page-rank&quot; class=&quot;page&quot;&gt;
+  &lt;div class=&quot;card&quot;&gt;
+    &lt;h3&gt;🏆 Reyting&lt;/h3&gt;
+    &lt;div class=&quot;sec-pills&quot; id=&quot;lb-pills&quot;&gt;
+      &lt;button class=&quot;pill active&quot; data-mode=&quot;records&quot;&gt;🔥 Rekordlar&lt;/button&gt;
+      &lt;button class=&quot;pill&quot; data-mode=&quot;diamonds&quot;&gt;💎 Olmoslar&lt;/button&gt;
+      &lt;button class=&quot;pill&quot; data-mode=&quot;coins&quot;&gt;🪙 Tangalar&lt;/button&gt;
+      &lt;button class=&quot;pill&quot; data-mode=&quot;dino&quot;&gt;🦖 Dino&lt;/button&gt;
+      &lt;button class=&quot;pill&quot; data-mode=&quot;flappy&quot;&gt;🐦 Flappy&lt;/button&gt;
+    &lt;/div&gt;
+    &lt;div id=&quot;lb-list&quot; style=&quot;margin-top:8px;&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;card&quot;&gt;
+    &lt;h3&gt;⚔️ Klanlar Reytingi&lt;/h3&gt;
+    &lt;div style=&quot;display:flex;gap:6px;margin-bottom:9px;&quot;&gt;
+      &lt;input id=&quot;clan-name&quot; class=&quot;pauk-input&quot; placeholder=&quot;Yangi klan nomi...&quot;&gt;
+      &lt;button class=&quot;pauk-btn&quot; onclick=&quot;createClan()&quot;&gt;+ Ochish&lt;/button&gt;
+    &lt;/div&gt;
+    &lt;div id=&quot;clans-list&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/section&gt;
+
+&lt;!-- 4. SOVG&#39;ALAR, PRO, DO&#39;KON &amp; 77 EMOJI --&gt;
+&lt;section id=&quot;page-daily&quot; class=&quot;page&quot;&gt;
+  &lt;div class=&quot;card&quot; style=&quot;border-color:#a855f7;background:linear-gradient(135deg,rgba(88,28,135,0.45),rgba(18,24,43,0.9));&quot;&gt;
+    &lt;h3&gt;💎 PRO Obuna (Kuniga +100 🪙 &amp; +5 💎)&lt;/h3&gt;
+    &lt;p class=&quot;muted&quot; id=&quot;pro-status-txt&quot;&gt;PRO obuna: kuniga +100 tanga, +5 olmos, 11 ta nishon, 7 ta avatarka, 7 ta PRO archa va barcha atmosferalar!&lt;/p&gt;
+    &lt;button class=&quot;pauk-btn&quot; id=&quot;btn-pro-action&quot; style=&quot;width:100%;margin-top:9px;&quot; onclick=&quot;handleProClaimOrShop()&quot;&gt;💎 PRO Sotib olish / Olish&lt;/button&gt;
+  &lt;/div&gt;
+
+  &lt;!-- BAND 5: PUBG UC STYLE SHOP WITH RECEIPT --&gt;
+  &lt;div class=&quot;card&quot; id=&quot;shop-card&quot;&gt;
+    &lt;h3&gt;🛒 Do‘kon (Chek orqali sotib olish)&lt;/h3&gt;
+    &lt;p class=&quot;muted&quot;&gt;To‘lov kartasi: &lt;b style=&quot;color:var(--gold);&quot; id=&quot;shop-card-num&quot;&gt;8600 ...&lt;/b&gt;&lt;/p&gt;
+    &lt;div class=&quot;orn-grid&quot; style=&quot;grid-template-columns:repeat(2,1fr);&quot; id=&quot;shop-pkgs&quot;&gt;&lt;/div&gt;
+    &lt;div id=&quot;shop-checkout&quot; style=&quot;display:none;margin-top:10px;padding:10px;background:rgba(255,255,255,0.05);border-radius:12px;&quot;&gt;
+      &lt;p style=&quot;margin:0 0 6px;font-size:12.5px;&quot;&gt;Tanlandi: &lt;b id=&quot;chk-title&quot; style=&quot;color:var(--gold);&quot;&gt;&lt;/b&gt;&lt;/p&gt;
+      &lt;label class=&quot;pauk-btn sec&quot; style=&quot;display:block;text-align:center;margin-bottom:6px;cursor:pointer;&quot;&gt;
+        📎 Chek rasmini yuklash
+        &lt;input type=&quot;file&quot; id=&quot;chk-file&quot; accept=&quot;image/*&quot; style=&quot;display:none;&quot; onchange=&quot;previewReceipt(this)&quot;&gt;
+      &lt;/label&gt;
+      &lt;div id=&quot;chk-fname&quot; class=&quot;muted&quot; style=&quot;margin-bottom:6px;&quot;&gt;&lt;/div&gt;
+      &lt;input id=&quot;chk-note&quot; class=&quot;pauk-input&quot; placeholder=&quot;Izoh (ixtiyoriy: vaqt yoki karta oxiri)&quot; style=&quot;margin-bottom:6px;&quot;&gt;
+      &lt;button class=&quot;pauk-btn&quot; style=&quot;width:100%;&quot; onclick=&quot;submitShopOrder()&quot;&gt;✅ Chekni Adminga yuborish&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;!-- BAND 8: 77 PREMIUM EMOJIS --&gt;
+  &lt;div class=&quot;card&quot;&gt;
+    &lt;h3&gt;✨ 77 ta Premium Emoji (Olmosga 💎)&lt;/h3&gt;
+    &lt;p class=&quot;muted&quot; style=&quot;margin-bottom:6px;&quot;&gt;O‘zingizga taqish uchun bosing yoki do‘stingizga sovg‘a qiling!&lt;/p&gt;
+    &lt;input id=&quot;em77-to&quot; class=&quot;pauk-input&quot; type=&quot;number&quot; placeholder=&quot;Sovg‘a uchun Do‘st ID (bo‘sh = o‘zingizga)&quot; style=&quot;margin-bottom:7px;&quot;&gt;
+    &lt;input id=&quot;em77-search&quot; class=&quot;pauk-input&quot; placeholder=&quot;🔍 Qidirish (ayiq, toj, uzuk...)&quot; oninput=&quot;renderEmojis77()&quot; style=&quot;margin-bottom:8px;&quot;&gt;
+    &lt;div class=&quot;emoji-grid-77&quot; id=&quot;em77-grid&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;div class=&quot;card&quot;&gt;
+    &lt;h3&gt;🎁 7 Kunlik Sovg‘alar (Seriya: &lt;span id=&quot;ui-streak&quot;&gt;0&lt;/span&gt;)&lt;/h3&gt;
+    &lt;div class=&quot;daily-grid&quot; id=&quot;daily-grid&quot;&gt;&lt;/div&gt;
+    &lt;button class=&quot;pauk-btn&quot; id=&quot;btn-claim-daily&quot; style=&quot;width:100%;&quot; onclick=&quot;claimDaily()&quot;&gt;🎁 Bugungi sovg‘ani olish&lt;/button&gt;
+  &lt;/div&gt;
+
+  &lt;div class=&quot;card&quot; style=&quot;text-align:center;&quot;&gt;
+    &lt;h3 style=&quot;justify-content:center;&quot;&gt;🎡 Omad G‘ildiragi &amp; 🎰 Sandiqlar&lt;/h3&gt;
+    &lt;p class=&quot;muted&quot; id=&quot;wheel-info&quot;&gt;Kuniga 1 marta BEPUL!&lt;/p&gt;
+    &lt;div style=&quot;margin:8px auto;&quot;&gt;&lt;div style=&quot;font-size:20px;&quot;&gt;🔻&lt;/div&gt;&lt;canvas id=&quot;wheel-canvas&quot; width=&quot;210&quot; height=&quot;210&quot; style=&quot;border-radius:50%;&quot;&gt;&lt;/canvas&gt;&lt;/div&gt;
+    &lt;button class=&quot;pauk-btn&quot; style=&quot;width:100%;margin-bottom:10px;&quot; onclick=&quot;spinWheel()&quot;&gt;🎡 AYLANTIRISH&lt;/button&gt;
+    &lt;div class=&quot;orn-grid&quot;&gt;
+      &lt;button class=&quot;orn-btn&quot; onclick=&quot;openCase(&#39;basic&#39;)&quot;&gt;&lt;span&gt;📦&lt;/span&gt;Oddiy&lt;small&gt;100 🪙&lt;/small&gt;&lt;/button&gt;
+      &lt;button class=&quot;orn-btn&quot; onclick=&quot;openCase(&#39;gold&#39;)&quot;&gt;&lt;span&gt;🏆&lt;/span&gt;Oltin&lt;small&gt;300 🪙&lt;/small&gt;&lt;/button&gt;
+      &lt;button class=&quot;orn-btn&quot; onclick=&quot;openCase(&#39;pauk_vip&#39;)&quot;&gt;&lt;span&gt;🕷&lt;/span&gt;VIP&lt;small&gt;600 🪙&lt;/small&gt;&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;div class=&quot;card&quot;&gt;
+    &lt;h3&gt;🎟 Promokod&lt;/h3&gt;
+    &lt;div style=&quot;display:flex;gap:6px;&quot;&gt;
+      &lt;input id=&quot;promo-in&quot; class=&quot;pauk-input&quot; placeholder=&quot;PAUK2027...&quot; style=&quot;text-transform:uppercase;&quot;&gt;
+      &lt;button class=&quot;pauk-btn&quot; onclick=&quot;redeemPromo()&quot;&gt;OK&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/section&gt;
+
+&lt;!-- 5. XATLAR &amp; JONLI CHAT --&gt;
+&lt;section id=&quot;page-letters&quot; class=&quot;page&quot;&gt;
+  &lt;div class=&quot;card&quot;&gt;
+    &lt;h3&gt;✉️ Yashirin Xatlar&lt;/h3&gt;
+    &lt;button class=&quot;pauk-btn&quot; style=&quot;width:100%;margin-bottom:10px;&quot; onclick=&quot;copyLetterLink()&quot;&gt;🔗 Xat havolamni nusxalash&lt;/button&gt;
+    &lt;input id=&quot;let-to&quot; class=&quot;pauk-input&quot; type=&quot;number&quot; placeholder=&quot;Do‘st ID si&quot; style=&quot;margin-bottom:6px;&quot;&gt;
+    &lt;textarea id=&quot;let-msg&quot; class=&quot;pauk-textarea&quot; placeholder=&quot;Anonim tilak yozing...&quot;&gt;&lt;/textarea&gt;
+    &lt;button class=&quot;pauk-btn&quot; style=&quot;width:100%;margin-top:6px;&quot; onclick=&quot;sendSecretLetter()&quot;&gt;🚀 Anonim yuborish&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;card&quot;&gt;
+    &lt;h3&gt;📬 Menga kelgan xatlar&lt;/h3&gt;
+    &lt;div id=&quot;letters-list&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;card&quot;&gt;
+    &lt;h3&gt;💬 Jonli Umumiy Chat&lt;/h3&gt;
+    &lt;div id=&quot;chat-box&quot; style=&quot;max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;margin-bottom:8px;padding:6px;background:rgba(0,0,0,0.28);border-radius:12px;&quot;&gt;&lt;/div&gt;
+    &lt;div style=&quot;display:flex;gap:6px;&quot;&gt;
+      &lt;input id=&quot;chat-in&quot; class=&quot;pauk-input&quot; placeholder=&quot;Barchaga yozing...&quot;&gt;
+      &lt;button class=&quot;pauk-btn&quot; onclick=&quot;sendChatMsg()&quot;&gt;➤&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/section&gt;
+
+&lt;!-- 6. PROFIL &amp; ADMIN PANEL --&gt;
+&lt;section id=&quot;page-profile&quot; class=&quot;page&quot;&gt;
+  &lt;div class=&quot;card&quot;&gt;
+    &lt;div style=&quot;display:flex;align-items:center;gap:12px;&quot;&gt;
+      &lt;div id=&quot;prof-avatar-big&quot; style=&quot;font-size:44px;background:rgba(255,255,255,0.08);width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;&quot;&gt;🧑‍🎄&lt;/div&gt;
+      &lt;div&gt;
+        &lt;div style=&quot;font-weight:800;font-size:16px;&quot; id=&quot;prof-name&quot;&gt;-&lt;/div&gt;
+        &lt;div class=&quot;muted&quot;&gt;ID: &lt;code id=&quot;prof-id&quot;&gt;-&lt;/code&gt;&lt;/div&gt;
+        &lt;div style=&quot;font-size:12.5px;margin-top:3px;&quot;&gt;🪙 &lt;b id=&quot;prof-coins&quot;&gt;0&lt;/b&gt; | 💎 &lt;b id=&quot;prof-dia&quot;&gt;0&lt;/b&gt; | 🎮 &lt;b id=&quot;prof-games&quot;&gt;0&lt;/b&gt;&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+    &lt;button class=&quot;pauk-btn&quot; style=&quot;width:100%;margin-top:10px;&quot; onclick=&quot;copyRefLink()&quot;&gt;🤝 Do‘st taklif qilish (+100 🪙)&lt;/button&gt;
+  &lt;/div&gt;
+
+  &lt;div class=&quot;card&quot;&gt;
+    &lt;h3&gt;🖼 Avatarkalar (3 Free / 7 PRO)&lt;/h3&gt;
+    &lt;div style=&quot;display:flex;gap:6px;flex-wrap:wrap;&quot; id=&quot;avatars-grid&quot;&gt;&lt;/div&gt;
+    &lt;h3 style=&quot;margin-top:12px;&quot;&gt;🏅 11 ta PRO Maxsus Nishon&lt;/h3&gt;
+    &lt;div style=&quot;display:flex;gap:6px;flex-wrap:wrap;&quot; id=&quot;pro-badges-grid&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;div class=&quot;card&quot;&gt;
+    &lt;h3&gt;💸 Do‘stga Tanga / Olmos O‘tkazish&lt;/h3&gt;
+    &lt;input id=&quot;tr-uid&quot; class=&quot;pauk-input&quot; type=&quot;number&quot; placeholder=&quot;Do‘st ID si&quot; style=&quot;margin-bottom:6px;&quot;&gt;
+    &lt;div style=&quot;display:flex;gap:6px;&quot;&gt;
+      &lt;input id=&quot;tr-amt&quot; class=&quot;pauk-input&quot; type=&quot;number&quot; placeholder=&quot;Miqdor&quot;&gt;
+      &lt;button class=&quot;pauk-btn&quot; onclick=&quot;transferCurrency(&#39;coins&#39;)&quot;&gt;🪙&lt;/button&gt;
+      &lt;button class=&quot;pauk-btn blue&quot; onclick=&quot;transferCurrency(&#39;diamonds&#39;)&quot;&gt;💎&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;div class=&quot;card&quot;&gt;
+    &lt;h3&gt;🎀 Mening Sovg‘alar Kolleksiyam&lt;/h3&gt;
+    &lt;div id=&quot;my-gifts-list&quot; style=&quot;display:flex;flex-wrap:wrap;gap:6px;&quot;&gt;&lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;div class=&quot;card&quot; id=&quot;admin-card&quot; style=&quot;display:none;border-color:var(--gold);&quot;&gt;
+    &lt;h3&gt;🛡 Admin Panel (♾️ Cheksiz 🪙 &amp; 💎)&lt;/h3&gt;
+    &lt;div id=&quot;admin-stats&quot; class=&quot;muted&quot; style=&quot;margin-bottom:8px;&quot;&gt;&lt;/div&gt;
+    &lt;h4 style=&quot;margin:8px 0 6px;&quot;&gt;🧾 Kutilayotgan Cheklar&lt;/h4&gt;
+    &lt;div id=&quot;admin-orders-list&quot; style=&quot;margin-bottom:10px;&quot;&gt;&lt;/div&gt;
+    &lt;div style=&quot;display:flex;gap:5px;margin-bottom:6px;&quot;&gt;
+      &lt;input id=&quot;adm-uid&quot; class=&quot;pauk-input&quot; type=&quot;number&quot; placeholder=&quot;User ID&quot;&gt;
+      &lt;input id=&quot;adm-amt&quot; class=&quot;pauk-input&quot; type=&quot;number&quot; placeholder=&quot;Miqdor&quot;&gt;
+      &lt;button class=&quot;pauk-btn&quot; onclick=&quot;adminGive(&#39;coins&#39;)&quot;&gt;+🪙&lt;/button&gt;
+      &lt;button class=&quot;pauk-btn blue&quot; onclick=&quot;adminGive(&#39;diamonds&#39;)&quot;&gt;+💎&lt;/button&gt;
+    &lt;/div&gt;
+    &lt;div style=&quot;display:flex;gap:5px;margin-bottom:6px;&quot;&gt;
+      &lt;input id=&quot;adm-prouid&quot; class=&quot;pauk-input&quot; type=&quot;number&quot; placeholder=&quot;PRO User ID&quot;&gt;
+      &lt;button class=&quot;pauk-btn&quot; onclick=&quot;adminGrantPro()&quot;&gt;30 kun PRO&lt;/button&gt;
+    &lt;/div&gt;
+    &lt;div style=&quot;display:flex;gap:5px;margin-bottom:6px;&quot;&gt;
+      &lt;input id=&quot;adm-banuid&quot; class=&quot;pauk-input&quot; type=&quot;number&quot; placeholder=&quot;Ban User ID&quot;&gt;
+      &lt;button class=&quot;pauk-btn&quot; onclick=&quot;adminBan(&#39;ban&#39;)&quot;&gt;🚫 Ban&lt;/button&gt;
+      &lt;button class=&quot;pauk-btn sec&quot; onclick=&quot;adminBan(&#39;unban&#39;)&quot;&gt;✅ Ochish&lt;/button&gt;
+    &lt;/div&gt;
+    &lt;div style=&quot;display:flex;gap:5px;margin-bottom:6px;&quot;&gt;
+      &lt;input id=&quot;adm-newadm&quot; class=&quot;pauk-input&quot; type=&quot;number&quot; placeholder=&quot;Yangi Admin ID&quot;&gt;
+      &lt;button class=&quot;pauk-btn&quot; onclick=&quot;adminManage(&#39;add&#39;)&quot;&gt;+ Admin&lt;/button&gt;
+    &lt;/div&gt;
+    &lt;textarea id=&quot;adm-bcast&quot; class=&quot;pauk-textarea&quot; placeholder=&quot;Hammaga xabar...&quot;&gt;&lt;/textarea&gt;
+    &lt;div style=&quot;display:flex;gap:6px;margin-top:6px;&quot;&gt;
+      &lt;button class=&quot;pauk-btn&quot; style=&quot;flex:1;&quot; onclick=&quot;adminBroadcast()&quot;&gt;📢 Yuborish&lt;/button&gt;
+      &lt;button class=&quot;pauk-btn sec&quot; style=&quot;flex:1;&quot; onclick=&quot;adminClearChat()&quot;&gt;🧹 Chatni tozalash&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/section&gt;
+
+&lt;!-- GAME / QUIZ CREATOR MODAL --&gt;
+&lt;div class=&quot;modal-bg&quot; id=&quot;game-modal&quot;&gt;
+  &lt;div class=&quot;modal-head&quot;&gt;
+    &lt;h3 id=&quot;gm-title&quot; style=&quot;margin:0;&quot;&gt;🎮 O‘yin&lt;/h3&gt;
+    &lt;div style=&quot;display:flex;gap:6px;&quot;&gt;
+      &lt;button class=&quot;icon-btn&quot; id=&quot;gm-restart-btn&quot; onclick=&quot;restartCurrentGame()&quot;&gt;🔄 Qayta&lt;/button&gt;
+      &lt;button class=&quot;icon-btn&quot; onclick=&quot;closeGameModal()&quot;&gt;✖ Yopish&lt;/button&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div id=&quot;gm-room-bar&quot; style=&quot;display:none;&quot; class=&quot;card&quot;&gt;&lt;/div&gt;
+  &lt;div id=&quot;gm-stage&quot;&gt;&lt;/div&gt;
+&lt;/div&gt;
+
+&lt;div class=&quot;thanks-pop&quot; id=&quot;thanks-pop&quot; onclick=&quot;this.classList.remove(&#39;show&#39;)&quot;&gt;
+  &lt;div class=&quot;thanks-card&quot;&gt;
+    &lt;div style=&quot;font-size:48px;&quot;&gt;🎉🕷✨&lt;/div&gt;
+    &lt;h2 style=&quot;margin:8px 0;color:var(--gold);&quot;&gt;Rahmat!&lt;/h2&gt;
+    &lt;p class=&quot;muted&quot; style=&quot;color:#e2e8f0;&quot;&gt;So‘rovingiz qabul qilindi!&lt;/p&gt;
+    &lt;button class=&quot;pauk-btn&quot; style=&quot;margin-top:10px;width:100%;&quot;&gt;Zo‘r!&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;div class=&quot;toast&quot; id=&quot;toast&quot;&gt;&lt;/div&gt;
+
+&lt;nav class=&quot;bnav&quot;&gt;
+  &lt;button class=&quot;active&quot; data-page=&quot;tree&quot;&gt;&lt;span&gt;🎄&lt;/span&gt;3D Archa&lt;/button&gt;
+  &lt;button data-page=&quot;games&quot;&gt;&lt;span&gt;🎮&lt;/span&gt;O‘yinlar&lt;/button&gt;
+  &lt;button data-page=&quot;rank&quot;&gt;&lt;span&gt;🏆&lt;/span&gt;Reyting&lt;/button&gt;
+  &lt;button data-page=&quot;daily&quot;&gt;&lt;span&gt;💎&lt;/span&gt;Do‘kon&lt;/button&gt;
+  &lt;button data-page=&quot;letters&quot;&gt;&lt;span&gt;✉️&lt;/span&gt;Xat/Chat&lt;/button&gt;
+  &lt;button data-page=&quot;profile&quot;&gt;&lt;span&gt;👤&lt;/span&gt;Profil&lt;/button&gt;
+&lt;/nav&gt;
+
+&lt;script src=&quot;/games.js&quot;&gt;&lt;/script&gt;
+&lt;script&gt;
+const tg = window.Telegram &amp;&amp; window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+const STATE = {
+  user: { user_id: 100001, full_name: &#39;PAUK Mehmon&#39;, coins: 150, diamonds: 5, games_played: 0, daily_streak: 0 },
+  isAdmin: false, pro: { is_pro: false, can_claim_pro: false }, extras: { owned_skins:[&#39;classic&#39;,&#39;ice_silver&#39;], active_skin:&#39;classic&#39;, owned_atmos:[&#39;snow&#39;], active_atmos:&#39;snow&#39;, avatar:&#39;🧑‍🎄&#39;, pro_badge:&#39;💎&#39;, status_emoji:&#39;&#39;, owned_emojis:[] },
+  catalogs: { badges:[], avatars:[], skins:{}, atmos:{}, shop:{}, payment_card:&#39;&#39;, emojis_77:[] },
+  botUsername: &#39;&#39;, ornaments: [], dailyRewards: [50,100,150,250,400,600,1000], canClaimDaily: true,
+  activeGameSection: &#39;group&#39;, activeSeason: &#39;winter&#39;, currentGame: null, currentDestroy: null, currentRoomCtx: null,
+};
+
+function toast(msg, err = false) {
+  const t = document.getElementById(&#39;toast&#39;);
+  t.textContent = msg; t.style.background = err ? &#39;#dc2626&#39; : &#39;#16a34a&#39;; t.style.display = &#39;block&#39;;
+  clearTimeout(t._tm); t._tm = setTimeout(() =&gt; t.style.display = &#39;none&#39;, 2600);
+}
+
+function startCountdown() {
+  const target = new Date(&#39;2027-01-01T00:00:00+05:00&#39;).getTime();
+  const el = document.getElementById(&#39;ui-countdown&#39;);
+  setInterval(() =&gt; {
+    const d0 = Math.max(0, target - Date.now());
+    const d = Math.floor(d0/86400000), h = Math.floor((d0%86400000)/3600000), m = Math.floor((d0%3600000)/60000), s = Math.floor((d0%60000)/1000);
+    el.textContent = `${d}k : ${String(h).padStart(2,&#39;0&#39;)}s : ${String(m).padStart(2,&#39;0&#39;)}d : ${String(s).padStart(2,&#39;0&#39;)}s`;
+  }, 1000);
+}
+
+// ============================================================================
+// BAND 1 &amp; 4 &amp; 6: PREMIUM 3D ARCHA (10 jagged layers, snow tips, pulsing garland, 5-point star, presents, 3D friend name sprites)
+// ============================================================================
+let treeScene, treeCam, treeGroup, ornGroup, treeRenderer;
+const SKIN_THEMES = {
+  classic:    [0x14532d, 0x166534, 0xff2a4b, 0xffd166],
+  ice_silver: [0xcbd5e1, 0x94a3b8, 0x38bdf8, 0xe0f2fe],
+  pauk_neon:  [0x111827, 0x7f1d1d, 0xff2a4b, 0x38bdf8],
+  gold_royal: [0xb45309, 0xd97706, 0xfef08a, 0xff2a4b],
+  cyberpunk:  [0x4c1d95, 0x1e1b4b, 0xe879f9, 0x22d3ee],
+  phoenix:    [0x9a3412, 0xc2410c, 0xfbbf24, 0xef4444],
+  sakura:     [0xbe185d, 0xf472b6, 0xfce7f3, 0xffd166],
+  diamond:    [0x0284c7, 0x38bdf8, 0xe0f2fe, 0xffffff],
+  galaxy:     [0x1e1b4b, 0x312e81, 0xa855f7, 0x38bdf8],
+};
+
+function createStarMesh() {
+  const shape = new THREE.Shape();
+  for (let i = 0; i &lt; 10; i++) {
+    const r = i % 2 === 0 ? 0.34 : 0.14;
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    if (i === 0) shape.moveTo(Math.cos(a)*r, Math.sin(a)*r);
+    else shape.lineTo(Math.cos(a)*r, Math.sin(a)*r);
+  }
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02 });
+  geo.center();
+  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xf59e0b, emissiveIntensity: 0.85, metalness: 0.7, roughness: 0.2 }));
+}
+
+function makeNameSprite(text, color) {
+  const cv = document.createElement(&#39;canvas&#39;);
+  cv.width = 256; cv.height = 64;
+  const c = cv.getContext(&#39;2d&#39;);
+  c.fillStyle = &#39;rgba(6, 10, 24, 0.82)&#39;;
+  c.strokeStyle = color || &#39;#ffd166&#39;;
+  c.lineWidth = 4;
+  c.beginPath(); c.roundRect(6, 8, 244, 48, 22); c.fill(); c.stroke();
+  c.fillStyle = &#39;#ffffff&#39;; c.font = &#39;bold 24px sans-serif&#39;; c.textAlign = &#39;center&#39;; c.textBaseline = &#39;middle&#39;;
+  c.fillText(text.slice(0, 18), 128, 33);
+  const tex = new THREE.CanvasTexture(cv);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+  sp.scale.set(1.15, 0.28, 1);
+  return sp;
+}
+
+function init3DTree() {
+  const wrap = document.getElementById(&#39;tree-canvas-wrap&#39;);
+  const w = wrap.clientWidth || 340, h = wrap.clientHeight || 370;
+  treeScene = new THREE.Scene();
+  treeScene.fog = new THREE.FogExp2(0x060a18, 0.055);
+  treeCam = new THREE.PerspectiveCamera(44, w / h, 0.1, 100);
+  treeCam.position.set(0, 2.5, 6.4);
+  treeCam.lookAt(0, 2.0, 0);
+
+  treeRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  treeRenderer.setSize(w, h);
+  treeRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  wrap.prepend(treeRenderer.domElement);
+
+  treeScene.add(new THREE.AmbientLight(0xffffff, 0.7));
+  const dl = new THREE.DirectionalLight(0xfffbeb, 1.25); dl.position.set(4, 7, 5); treeScene.add(dl);
+  const pl = new THREE.PointLight(0xff2a4b, 1.4, 12); pl.position.set(-2.5, 2.5, 3); treeScene.add(pl);
+
+  treeGroup = new THREE.Group();
+  ornGroup = new THREE.Group();
+  treeGroup.add(ornGroup);
+
+  // Snowy ground
+  const floor = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.8, 3.0, 0.2, 32),
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.9 })
+  );
+  floor.position.y = -0.05;
+  treeGroup.add(floor);
+
+  // Detailed trunk
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.38, 0.95, 14),
+    new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 })
+  );
+  trunk.position.y = 0.45;
+  treeGroup.add(trunk);
+
+  // 9 Tiered Realistic Jagged Foliage Layers + Snow Trim
+  window._treeCones = [];
+  for (let i = 0; i &lt; 9; i++) {
+    const t = i / 8;
+    const r = 1.85 * (1 - t * 0.78);
+    const ch = 0.85 - t * 0.25;
+    const y = 1.05 + i * 0.34;
+    const cone = new THREE.Mesh(
+      new THREE.ConeGeometry(r, ch, 9, 1),
+      new THREE.MeshStandardMaterial({ color: i % 2 ? 0x14532d : 0x166534, roughness: 0.65, flatShading: true })
+    );
+    cone.position.y = y;
+    cone.rotation.y = i * 0.35;
+    treeGroup.add(cone);
+    window._treeCones.push(cone);
+
+    const snowCap = new THREE.Mesh(
+      new THREE.ConeGeometry(r * 1.01, ch * 0.18, 9),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8, flatShading: true })
+    );
+    snowCap.position.y = y - ch * 0.42;
+    snowCap.rotation.y = i * 0.35;
+    treeGroup.add(snowCap);
+  }
+
+  // Spiral Pulsing Garland Lights
+  window._garlandBulbs = [];
+  for (let i = 0; i &lt; 42; i++) {
+    const t = i / 41;
+    const y = 0.95 + t * 2.95;
+    const rad = 1.85 * (1 - t * 0.82);
+    const ang = t * Math.PI * 10;
+    const bulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.055, 8, 8),
+      new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff2a4b : 0xffd166 })
+    );
+    bulb.position.set(Math.cos(ang)*rad, y, Math.sin(ang)*rad);
+    treeGroup.add(bulb);
+    window._garlandBulbs.push(bulb);
+  }
+
+  // Wrapped 3D Presents under tree
+  const gifts = [[0.9, 0.25, 0.7, 0xff2a4b], [-0.95, 0.22, 0.6, 0x38bdf8], [0.4, 0.2, -1.0, 0xfbbf24]];
+  gifts.forEach(([gx, gy, gz, gc]) =&gt; {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.42), new THREE.MeshStandardMaterial({ color: gc, roughness: 0.4 }));
+    box.position.set(gx, gy, gz);
+    treeGroup.add(box);
+  });
+
+  // 5-Pointed Glowing Star Topper
+  const star = createStarMesh();
+  star.position.y = 4.28;
+  treeGroup.add(star);
+  treeScene.add(treeGroup);
+
+  // Snow particles
+  const snowGeo = new THREE.BufferGeometry();
+  const snowPos = new Float32Array(280 * 3);
+  for (let i = 0; i &lt; 280; i++) {
+    snowPos[i*3] = (Math.random()-0.5)*11; snowPos[i*3+1] = Math.random()*7; snowPos[i*3+2] = (Math.random()-0.5)*9;
+  }
+  snowGeo.setAttribute(&#39;position&#39;, new THREE.BufferAttribute(snowPos, 3));
+  window._snowMesh = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.08 }));
+  treeScene.add(window._snowMesh);
+
+  let dragging = false, lastX = 0;
+  wrap.addEventListener(&#39;pointerdown&#39;, e =&gt; { dragging = true; lastX = e.clientX; });
+  window.addEventListener(&#39;pointerup&#39;, () =&gt; dragging = false);
+  wrap.addEventListener(&#39;pointermove&#39;, e =&gt; {
+    if (!dragging) return;
+    treeGroup.rotation.y += (e.clientX - lastX) * 0.012;
+    lastX = e.clientX;
+  });
+
+  let tick = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    tick++;
+    if (!dragging) treeGroup.rotation.y += 0.0045;
+    star.rotation.y += 0.025;
+    if (tick % 20 === 0 &amp;&amp; window._garlandBulbs) {
+      window._garlandBulbs.forEach((b, idx) =&gt; b.visible = ((idx + Math.floor(tick/20)) % 3) !== 0);
+    }
+    const pos = window._snowMesh.geometry.attributes.position.array;
+    for (let i = 1; i &lt; pos.length; i += 3) { pos[i] -= 0.02; if (pos[i] &lt; 0) pos[i] = 7; }
+    window._snowMesh.geometry.attributes.position.needsUpdate = true;
+    if (window._fwParticles) {
+      for (let i = window._fwParticles.length - 1; i &gt;= 0; i--) {
+        const fw = window._fwParticles[i]; fw.life--;
+        const arr = fw.mesh.geometry.attributes.position.array;
+        for (let j = 0; j &lt; fw.vels.length; j++) {
+          arr[j*3] += fw.vels[j][0]; arr[j*3+1] += fw.vels[j][1]; arr[j*3+2] += fw.vels[j][2]; fw.vels[j][1] -= 0.0025;
+        }
+        fw.mesh.geometry.attributes.position.needsUpdate = true;
+        fw.mesh.material.opacity = Math.max(0, fw.life / 55);
+        if (fw.life &lt;= 0) { treeScene.remove(fw.mesh); window._fwParticles.splice(i, 1); }
+      }
+    }
+    treeRenderer.render(treeScene, treeCam);
+  }
+  animate();
+}
+
+function zoomTree(delta) {
+  if (!treeCam) return;
+  treeCam.position.z = Math.max(3.6, Math.min(9.5, treeCam.position.z + delta));
+}
+
+function renderOrnaments3D() {
+  if (!ornGroup) return;
+  while (ornGroup.children.length) ornGroup.remove(ornGroup.children[0]);
+  STATE.ornaments.forEach(o =&gt; {
+    const geo = o.item_type === &#39;star&#39; ? new THREE.OctahedronGeometry(0.15)
+              : o.item_type === &#39;gift&#39; ? new THREE.BoxGeometry(0.2, 0.2, 0.2)
+              : new THREE.SphereGeometry(0.13, 14, 14);
+    const mat = new THREE.MeshStandardMaterial({ color: o.color, emissive: o.color, emissiveIntensity: 0.4, metalness: 0.65, roughness: 0.2 });
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(o.x, o.y, o.z);
+    ornGroup.add(m);
+    if (o.label) {
+      const sp = makeNameSprite(o.label, o.color);
+      sp.position.set(o.x, o.y + 0.22, o.z);
+      ornGroup.add(sp);
+    }
+  });
+}
+
+function applySkinVisual(skin) {
+  const pal = SKIN_THEMES[skin] || SKIN_THEMES.classic;
+  if (window._treeCones) window._treeCones.forEach((c, i) =&gt; c.material.color.setHex(pal[i % 2]));
+  if (window._garlandBulbs) window._garlandBulbs.forEach((b, i) =&gt; b.material.color.setHex(pal[2 + (i % 2)]));
+}
+
+function applyAtmosVisual(atmos) {
+  if (!window._snowMesh) return;
+  const wrap = document.getElementById(&#39;tree-canvas-wrap&#39;);
+  if (atmos === &#39;snow&#39;) {
+    window._snowMesh.material.color.setHex(0xffffff);
+    wrap.style.background = &#39;radial-gradient(circle at 50% 35%, #162447, #04060e)&#39;;
+  } else if (atmos === &#39;gold&#39;) {
+    window._snowMesh.material.color.setHex(0xffd166);
+    wrap.style.background = &#39;radial-gradient(circle at 50% 35%, #451a03, #07050a)&#39;;
+  } else {
+    window._snowMesh.material.color.setHex(0x38bdf8);
+    wrap.style.background = &#39;linear-gradient(180deg, #064e3b 0%, #1e1b4b 55%, #04060e 100%)&#39;;
+  }
+}
+
+function renderSkinsAndAtmos() {
+  const sg = document.getElementById(&#39;skins-grid&#39;);
+  if (sg) {
+    sg.innerHTML = Object.entries(STATE.catalogs.skins || {}).map(([id, s]) =&gt; {
+      const owned = STATE.extras.owned_skins.includes(id) || !s.pro || STATE.pro.is_pro || STATE.isAdmin;
+      const active = STATE.extras.active_skin === id;
+      return `&lt;button class=&quot;orn-btn ${active?&#39;active&#39;:&#39;&#39;}&quot; onclick=&quot;selectSkin(&#39;${id}&#39;)&quot;&gt;
+        &lt;span&gt;${s.name.split(&#39; &#39;)[0]}&lt;/span&gt;${s.name.split(&#39; &#39;).slice(1).join(&#39; &#39;)}
+        &lt;small&gt;${active ? &#39;✅ Tanlangan&#39; : (owned ? &#39;Bepul / PRO&#39; : s.cost + &#39; 💎&#39;)}&lt;/small&gt;
+      &lt;/button&gt;`;
+    }).join(&#39;&#39;);
+  }
+  const ag = document.getElementById(&#39;atmos-grid&#39;);
+  if (ag) {
+    ag.innerHTML = Object.entries(STATE.catalogs.atmos || {}).map(([id, a]) =&gt; {
+      const owned = STATE.extras.owned_atmos.includes(id) || !a.pro || STATE.pro.is_pro || STATE.isAdmin;
+      const active = STATE.extras.active_atmos === id;
+      return `&lt;button class=&quot;orn-btn ${active?&#39;active&#39;:&#39;&#39;}&quot; onclick=&quot;selectAtmos(&#39;${id}&#39;)&quot;&gt;
+        &lt;span&gt;${a.name.split(&#39; &#39;)[0]}&lt;/span&gt;${a.name.split(&#39; &#39;).slice(1).join(&#39; &#39;)}
+        &lt;small&gt;${active ? &#39;✅ Faol&#39; : (owned ? &#39;Ochiq&#39; : a.diamond_cost + &#39; 💎&#39;)}&lt;/small&gt;
+      &lt;/button&gt;`;
+    }).join(&#39;&#39;);
+  }
+}
+
+async function selectSkin(skin) {
+  const res = await fetch(&#39;/api/tree/skin&#39;, {
+    method: &#39;POST&#39;, headers: { &#39;Content-Type&#39;: &#39;application/json&#39; },
+    body: JSON.stringify({ user_id: STATE.user.user_id, skin })
+  }).then(r =&gt; r.json());
+  if (!res.ok) { toast(res.error, true); return; }
+  STATE.extras.active_skin = res.active_skin; STATE.extras.owned_skins = res.owned_skins;
+  STATE.user.diamonds = res.diamonds;
+  applySkinVisual(skin); renderSkinsAndAtmos(); updateUserUI();
+  toast(&#39;✨ Archa dizayni o‘zgardi!&#39;);
+}
+
+async function selectAtmos(atmos) {
+  const res = await fetch(&#39;/api/tree/atmos&#39;, {
+    method: &#39;POST&#39;, headers: { &#39;Content-Type&#39;: &#39;application/json&#39; },
+    body: JSON.stringify({ user_id: STATE.user.user_id, atmos })
+  }).then(r =&gt; r.json());
+  if (!res.ok) { toast(res.error, true); return; }
+  STATE.extras.active_atmos = res.active_atmos; STATE.extras.owned_atmos = res.owned_atmos;
+  STATE.user.diamonds = res.diamonds;
+  applyAtmosVisual(atmos); renderSkinsAndAtmos(); updateUserUI();
+  toast(&#39;🌌 Atmosfera yoqildi!&#39;);
+}
+
+async function addOrnament(type, color, cost) {
+  const y = 1.0 + Math.random() * 2.7;
+  const radius = Math.max(0.25, (3.9 - y) * 0.45);
+  const ang = Math.random() * Math.PI * 2;
+  const x = Math.cos(ang)*radius, z = Math.sin(ang)*radius;
+  const res = await fetch(&#39;/api/tree/add&#39;, {
+    method: &#39;POST&#39;, headers: { &#39;Content-Type&#39;: &#39;application/json&#39; },
+    body: JSON.stringify({ user_id: STATE.user.user_id, item_type: type, color, x, y, z, cost })
+  }).then(r =&gt; r.json());
+  if (!res.ok) { toast(res.error, true); return; }
+  STATE.user.coins = res.coins; STATE.ornaments.push({ item_type: type, color, x, y, z, label: &#39;&#39; });
+  updateUserUI(); renderOrnaments3D(); toast(&#39;✨ O‘yinchoq osildi!&#39;);
+}
+
+function launchFireworks() {
+  if (!treeScene) return;
+  if (!window._fwParticles) window._fwParticles = [];
+  const colors = [0xff2a4b, 0xffd166, 0x38bdf8, 0x22c55e, 0xe879f9];
+  for (let b = 0; b &lt; 3; b++) {
+    const cx = (Math.random()-0.5)*3, cy = 2.5 + Math.random()*1.6, cz = (Math.random()-0.5)*2;
+    const pos = new Float32Array(45 * 3), vels = [];
+    for (let i = 0; i &lt; 45; i++) {
+      pos[i*3] = cx; pos[i*3+1] = cy; pos[i*3+2] = cz;
+      const a = Math.random()*Math.PI*2, e = (Math.random()-0.5)*Math.PI, sp = 0.03 + Math.random()*0.05;
+      vels.push([Math.cos(a)*Math.cos(e)*sp, Math.sin(e)*sp + 0.03, Math.sin(a)*Math.cos(e)*sp]);
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute(&#39;position&#39;, new THREE.BufferAttribute(pos, 3));
+    const mesh = new THREE.Points(geo, new THREE.PointsMaterial({ color: colors[Math.floor(Math.random()*5)], size: 0.12, transparent: true, opacity: 1 }));
+    treeScene.add(mesh); window._fwParticles.push({ mesh, vels, life: 55 });
+  }
+}
+
+function snapshotTree() {
+  if (!treeRenderer) return;
+  const src = treeRenderer.domElement, out = document.createElement(&#39;canvas&#39;);
+  out.width = src.width; out.height = src.height;
+  const c = out.getContext(&#39;2d&#39;);
+  c.fillStyle = &#39;#060812&#39;; c.fillRect(0, 0, out.width, out.height); c.drawImage(src, 0, 0);
+  c.fillStyle = &#39;rgba(0,0,0,0.55)&#39;; c.fillRect(0, out.height-44, out.width, 44);
+  c.fillStyle = &#39;#ffd166&#39;; c.font = &#39;bold 17px sans-serif&#39;;
+  c.fillText(`🎄🕷 PAUK ARCHA 2027 • ${STATE.user.full_name}`, 14, out.height-16);
+  const a = document.createElement(&#39;a&#39;); a.download = &#39;pauk_archa.png&#39;; a.href = out.toDataURL(); a.click();
+  toast(&#39;📸 Rasm saqlandi!&#39;);
+}
+
+function loadCustomMP3(inp) {
+  const f = inp.files &amp;&amp; inp.files[0]; if (!f) return;
+  const p = document.getElementById(&#39;custom-mp3-player&#39;); p.src = URL.createObjectURL(f); p.play().catch(()=&gt;{});
+  const b = document.getElementById(&#39;btn-mp3-toggle&#39;); b.disabled = false; b.textContent = &#39;⏸ Pause&#39;;
+}
+function toggleCustomMP3() {
+  const p = document.getElementById(&#39;custom-mp3-player&#39;), b = document.getElementById(&#39;btn-mp3-toggle&#39;);
+  if (p.paused) { p.play(); b.textContent = &#39;⏸ Pause&#39;; } else { p.pause(); b.textContent = &#39;▶️ Play&#39;; }
+}
+
+// ============================================================================
+// BAND 2, 3, 4: 11 QUESTIONS + 33 RESERVE BANK + CUSTOM QUESTION + SHARE CARD
+// ============================================================================
+async function loadMyQuizTree() {
+  const res = await fetch(`/api/quiztree/${STATE.user.user_id}`).then(r =&gt; r.json()).catch(() =&gt; null);
+  if (!res || !res.ok) return;
+  if (res.exists) document.getElementById(&#39;qt-status&#39;).innerHTML = &#39;✅ &lt;b&gt;11 savollik archangiz tayyor!&lt;/b&gt; «Chiroyli ulashish» tugmasi orqali do‘stlarga yuboring.&#39;;
+  const list = document.getElementById(&#39;qt-friends-list&#39;);
+  list.innerHTML = res.attempts.length
+    ? res.attempts.map((a, i) =&gt; `&lt;div class=&quot;lb-row&quot;&gt;&lt;span&gt;${i===0?&#39;👑&#39;:&#39;🎄&#39;} ${a.guest_name}&lt;/span&gt;&lt;b style=&quot;color:${a.ornament_color};&quot;&gt;${a.score}/11 ball (${Math.round(a.score/11*100)}%)&lt;/b&gt;&lt;/div&gt;`).join(&#39;&#39;)
+    : &#39;&lt;p class=&quot;muted&quot;&gt;Hali hech kim testingizni yechmagan.&lt;/p&gt;&#39;;
+}
+
+async function shareTreeCard() {
+  if (tg &amp;&amp; tg.switchInlineQuery) {
+    try {
+      tg.switchInlineQuery(`tree_${STATE.user.user_id}`, [&#39;users&#39;, &#39;groups&#39;, &#39;channels&#39;]);
+      return;
+    } catch (_) {}
+  }
+  const res = await fetch(&#39;/api/quiztree/send_card&#39;, {
+    method: &#39;POST&#39;, headers: { &#39;Content-Type&#39;: &#39;application/json&#39; },
+    body: JSON.stringify({ user_id: STATE.user.user_id, full_name: STATE.user.full_name })
+  }).then(r =&gt; r.json());
+  toast(res.ok ? &#39;📩 Bot chatiga tayyor «Archaga kirish» kartochkasi yuborildi — Forward qiling!&#39; : res.error, !res.ok);
+}
+
+async function openQuizTreeCreator() {
+  const res = await fetch(`/api/quiztree/${STATE.user.user_id}`).then(r =&gt; r.json());
+  const bank = res.question_bank || [];
+  let chosen = JSON.parse(JSON.stringify(res.questions || bank.slice(0, 11)));
+  let reserveIdx = 11, idx = 0;
+  const answers = [];
+
+  if (STATE.currentDestroy) { STATE.currentDestroy(); STATE.currentDestroy = null; }
+  document.getElementById(&#39;gm-room-bar&#39;).style.display = &#39;none&#39;;
+  document.getElementById(&#39;gm-restart-btn&#39;).style.display = &#39;none&#39;;
+  document.getElementById(&#39;gm-title&#39;).textContent = &#39;📝 11 ta Savol Tuzish (33 zaxira)&#39;;
+  document.getElementById(&#39;game-modal&#39;).classList.add(&#39;open&#39;);
+  const stage = document.getElementById(&#39;gm-stage&#39;);
+
+  function renderStep() {
+    if (idx &gt;= 11) { saveTree(); return; }
+    const q = chosen[idx];
+    stage.innerHTML = `
+      &lt;div class=&quot;game-hud&quot;&gt;&lt;span&gt;Savol ${idx+1} / 11&lt;/span&gt;&lt;span&gt;O‘zingizga mosini tanlang&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;quiz-box&quot;&gt;
+        &lt;p style=&quot;font-size:15.5px;font-weight:800;margin:0 0 10px;&quot;&gt;${q.q}&lt;/p&gt;
+        &lt;div class=&quot;quiz-opts&quot;&gt;${q.opts.map((o, i) =&gt; `&lt;button class=&quot;pauk-btn sec q-ans&quot; data-i=&quot;${i}&quot;&gt;${o}&lt;/button&gt;`).join(&#39;&#39;)}&lt;/div&gt;
+        &lt;div style=&quot;display:flex;gap:6px;margin-top:12px;&quot;&gt;
+          &lt;button class=&quot;pauk-btn blue&quot; style=&quot;flex:1;font-size:12px;&quot; id=&quot;btn-swap-q&quot;&gt;🔄 Boshqa savol (33 zaxira)&lt;/button&gt;
+          &lt;button class=&quot;pauk-btn&quot; style=&quot;flex:1;font-size:12px;&quot; id=&quot;btn-custom-q&quot;&gt;✍️ O‘z savolim&lt;/button&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;`;
+    stage.querySelectorAll(&#39;.q-ans&#39;).forEach(b =&gt; b.onclick = () =&gt; {
+      answers[idx] = Number(b.dataset.i);
+      idx++;
+      renderStep();
+    });
+    stage.querySelector(&#39;#btn-swap-q&#39;).onclick = () =&gt; {
+      if (bank.length &gt; 11) {
+        chosen[idx] = bank[reserveIdx % bank.length];
+        reserveIdx++;
+        renderStep();
+      }
+    };
+    stage.querySelector(&#39;#btn-custom-q&#39;).onclick = () =&gt; {
+      stage.innerHTML = `
+        &lt;div class=&quot;quiz-box&quot;&gt;
+          &lt;h3&gt;✍️ Shaxsiy savol (#${idx+1})&lt;/h3&gt;
+          &lt;input id=&quot;cq-q&quot; class=&quot;pauk-input&quot; placeholder=&quot;Savolingizni yozing...&quot; style=&quot;margin-bottom:6px;&quot;&gt;
+          &lt;input id=&quot;cq-0&quot; class=&quot;pauk-input&quot; placeholder=&quot;1-variant&quot; style=&quot;margin-bottom:5px;&quot;&gt;
+          &lt;input id=&quot;cq-1&quot; class=&quot;pauk-input&quot; placeholder=&quot;2-variant&quot; style=&quot;margin-bottom:5px;&quot;&gt;
+          &lt;input id=&quot;cq-2&quot; class=&quot;pauk-input&quot; placeholder=&quot;3-variant&quot; style=&quot;margin-bottom:5px;&quot;&gt;
+          &lt;input id=&quot;cq-3&quot; class=&quot;pauk-input&quot; placeholder=&quot;4-variant&quot; style=&quot;margin-bottom:6px;&quot;&gt;
+          &lt;select id=&quot;cq-cor&quot; class=&quot;pauk-input&quot; style=&quot;margin-bottom:8px;&quot;&gt;
+            &lt;option value=&quot;0&quot;&gt;To‘g‘ri javob: 1-variant&lt;/option&gt;
+            &lt;option value=&quot;1&quot;&gt;To‘g‘ri javob: 2-variant&lt;/option&gt;
+            &lt;option value=&quot;2&quot;&gt;To‘g‘ri javob: 3-variant&lt;/option&gt;
+            &lt;option value=&quot;3&quot;&gt;To‘g‘ri javob: 4-variant&lt;/option&gt;
+          &lt;/select&gt;
+          &lt;button class=&quot;pauk-btn&quot; style=&quot;width:100%;&quot; id=&quot;cq-save&quot;&gt;✅ Saqlash va keyingisiga&lt;/button&gt;
+        &lt;/div&gt;`;
+      stage.querySelector(&#39;#cq-save&#39;).onclick = () =&gt; {
+        const qq = stage.querySelector(&#39;#cq-q&#39;).value.trim();
+        const opts = [0,1,2,3].map(k =&gt; stage.querySelector(&#39;#cq-&#39;+k).value.trim() || `${k+1}-variant`);
+        if (!qq) { toast(&#39;Savol matnini yozing!&#39;, true); return; }
+        chosen[idx] = { q: qq, opts };
+        answers[idx] = Number(stage.querySelector(&#39;#cq-cor&#39;).value);
+        idx++;
+        renderStep();
+      };
+    };
+  }
+
+  async function saveTree() {
+    const r = await fetch(&#39;/api/quiztree/save&#39;, {
+      method: &#39;POST&#39;, headers: { &#39;Content-Type&#39;: &#39;application/json&#39; },
+      body: JSON.stringify({ user_id: STATE.user.user_id, owner_name: STATE.user.full_name, answers, questions: chosen })
+    }).then(x =&gt; x.json());
+    if (r.ok) {
+      STATE.user.coins = r.coins; updateUserUI(); loadMyQuizTree();
+      stage.innerHTML = `
+        &lt;div class=&quot;quiz-box&quot;&gt;
+          &lt;div style=&quot;font-size:48px;&quot;&gt;🎄✨&lt;/div&gt;
+          &lt;h3&gt;11 savollik Archangiz tayyor!&lt;/h3&gt;
+          &lt;p class=&quot;muted&quot;&gt;Endi do‘stlarga chiroyli rasm va «Archaga kirish» tugmasi bilan yuboring!&lt;/p&gt;
+          &lt;button class=&quot;pauk-btn blue&quot; style=&quot;width:100%;margin-top:10px;&quot; onclick=&quot;shareTreeCard()&quot;&gt;📤 Chiroyli ulashish&lt;/button&gt;
+        &lt;/div&gt;`;
+    }
+  }
+  renderStep();
+}
+
+async function openFriendQuizTree(forcedOwnerId = null) {
+  const oid = forcedOwnerId || Number(document.getElementById(&#39;qt-friend-id&#39;).value);
+  if (!oid) { toast(&#39;Do‘st ID sini kiriting!&#39;, true); return; }
+  const res = await fetch(`/api/quiztree/${oid}`).then(r =&gt; r.json());
+  if (!res.ok || !res.exists) { toast(&#39;Bu foydalanuvchi archa yaratmagan!&#39;, true); return; }
+
+  document.getElementById(&#39;gm-room-bar&#39;).style.display = &#39;none&#39;;
+  document.getElementById(&#39;gm-restart-btn&#39;).style.display = &#39;none&#39;;
+  document.getElementById(&#39;gm-title&#39;).textContent = `🎄 ${res.owner_name}ning Archasi`;
+  document.getElementById(&#39;game-modal&#39;).classList.add(&#39;open&#39;);
+  const stage = document.getElementById(&#39;gm-stage&#39;);
+  let idx = 0; const picks = [];
+
+  function renderQ() {
+    if (idx &gt;= res.questions.length) { submitGuess(); return; }
+    const q = res.questions[idx];
+    stage.innerHTML = `
+      &lt;div class=&quot;game-hud&quot;&gt;&lt;span&gt;Savol ${idx+1} / 11&lt;/span&gt;&lt;span&gt;${res.owner_name} haqida&lt;/span&gt;&lt;/div&gt;
+      &lt;div class=&quot;quiz-box&quot;&gt;
+        &lt;p style=&quot;font-size:15.5px;font-weight:800;&quot;&gt;${q.q}&lt;/p&gt;
+        &lt;div class=&quot;quiz-opts&quot;&gt;${q.opts.map((o, i) =&gt; `&lt;button class=&quot;pauk-btn sec q-g&quot; data-i=&quot;${i}&quot;&gt;${o}&lt;/button&gt;`).join(&#39;&#39;)}&lt;/div&gt;
+      &lt;/div&gt;`;
+    stage.querySelectorAll(&#39;.q-g&#39;).forEach(b =&gt; b.onclick = () =&gt; { picks.push(Number(b.dataset.i)); idx++; renderQ(); });
+  }
+
+  async function submitGuess() {
+    const r = await fetch(&#39;/api/quiztree/guess&#39;, {
+      method: &#39;POST&#39;, headers: { &#39;Content-Type&#39;: &#39;application/json&#39; },
+      body: JSON.stringify({ owner_id: oid, guest_id: STATE.user.user_id, guest_name: STATE.user.username ? &#39;@&#39;+STATE.user.username : STATE.user.full_name, guesses: picks })
+    }).then(x =&gt; x.json());
+    if (r.ok) {
+      STATE.user.coins = r.coins; updateUserUI();
+      stage.innerHTML = `
+        &lt;div class=&quot;quiz-box&quot;&gt;
+          &lt;div style=&quot;font-size:50px;&quot;&gt;${r.score &gt;= 9 ? &#39;🌟&#39; : r.score &gt;= 5 ? &#39;🎁&#39; : &#39;🔴&#39;}&lt;/div&gt;
+          &lt;h3&gt;Natija: ${r.score} / 11!&lt;/h3&gt;
+          &lt;p class=&quot;muted&quot;&gt;Sizning ismingiz yozilgan o‘yinchoq &lt;b&gt;${r.owner_name}&lt;/b&gt;ning 3D archasiga &lt;b&gt;${r.height_pct}% balandlikka&lt;/b&gt; osildi! (+${r.reward} 🪙)&lt;/p&gt;
+          &lt;button class=&quot;pauk-btn&quot; style=&quot;width:100%;margin-top:10px;&quot; onclick=&quot;closeGameModal()&quot;&gt;🎄 Ajoyib!&lt;/button&gt;
+        &lt;/div&gt;`;
+    }
+  }
+  renderQ();
+}
+
+// ============================================================================
+// BAND 5 &amp; 8: SHOP (RECEIPT), PRO (11 BADGES), AVATARS (3/7), 77 EMOJIS
+// ============================================================================
+let selectedPkgId = &#39;&#39;;
+let receiptB64 = &#39;&#39;;
+
+function openShopTab() {
+  document.querySelector(&#39;[data-page=&quot;daily&quot;]&#39;).click();
+}
+
+function renderShopAndEmojis() {
+  document.getElementById(&#39;shop-card-num&#39;).textContent = STATE.catalogs.payment_card || &#39;8600 ...&#39;;
+  const sp = document.getElementById(&#39;shop-pkgs&#39;);
+  if (sp) {
+    sp.innerHTML = Object.entries(STATE.catalogs.shop || {}).map(([id, p]) =&gt; `
+      &lt;button class=&quot;orn-btn&quot; onclick=&quot;selectShopPkg(&#39;${id}&#39;,&#39;${p.title} (${p.price})&#39;)&quot;&gt;
+        &lt;b&gt;${p.title}&lt;/b&gt;&lt;small style=&quot;color:var(--gold);&quot;&gt;${p.price}&lt;/small&gt;
+      &lt;/button&gt;`).join(&#39;&#39;);
+  }
+  renderEmojis77();
+}
+
+function selectShopPkg(id, label) {
+  selectedPkgId = id;
+  document.getElementById(&#39;shop-checkout&#39;).style.display = &#39;block&#39;;
+  document.getElementById(&#39;chk-title&#39;).textContent = label;
+}
+
+function previewReceipt(inp) {
+  const f = inp.files &amp;&amp; inp.files[0]; if (!f) return;
+  document.getElementById(&#39;chk-fname&#39;).textContent = &#39;✅ Tanlandi: &#39; + f.name;
+  const r = new FileReader();
+  r.onload = () =&gt; receiptB64 = r.result;
+  r.readAsDataURL(f);
+}
+
+async function submitShopOrder() {
+  if (!selectedPkgId) return;
+  const note = document.getElementById(&#39;chk-note&#39;).value.trim();
+  const res = await fetch(&#39;/api/shop/order&#39;, {
+    method: &#39;POST&#39;, headers: { &#39;Content-Type&#39;: &#39;application/json&#39; },
+    body: JSON.stringify({ user_id: STATE.user.user_id, user_name: STATE.user.full_name, package_id: selectedPkgId, receipt_b64: receiptB64, note })
+  }).then(r =&gt; r.json());
+  if (!res.ok) { toast(res.error, true); return; }
+  receiptB64 = &#39;&#39;; document.getElementById(&#39;shop-checkout&#39;).style.display = &#39;none&#39;;
+  toast(&#39;🧾 Chek adminga yuborildi! Tasdiqlangach hisobingizga tushadi.&#39;);
+}
+
+function renderEmojis77() {
+  const q = (document.getElementById(&#39;em77-search&#39;)?.value || &#39;&#39;).toLowerCase();
+  const list = (STATE.catalogs.emojis_77 || []).filter(e =&gt; e.name.toLowerCase().includes(q) || e.icon.includes(q));
+  const el = document.getElementById(&#39;em77-grid&#39;);
+  if (!el) return;
+  el.innerHTML = list.map(e =&gt; {
+    const owned = STATE.extras.owned_emojis.includes(e.id);
+    return `&lt;div class=&quot;em-card ${owned?&#39;owned&#39;:&#39;&#39;}&quot; onclick=&quot;buyEmoji77(&#39;${e.id}&#39;)&quot;&gt;
+      &lt;div style=&quot;font-size:24px;&quot;&gt;${e.icon}&lt;/div&gt;
+      &lt;div style=&quot;font-size:10px;font-weight:700;&quot;&gt;${e.name}&lt;/div&gt;
+      &lt;small style=&quot;color:#93c5fd;&quot;&gt;${e.price} 💎&lt;/small&gt;
+    &lt;/div&gt;`;
+  }).join(&#39;&#39;);
+}
+
+async function buyEmoji77(eid) {
+  const toUid = Number(document.getElementById(&#39;em77-to&#39;)?.value || 0);
+  const res = await fetch(&#39;/api/emojis/buy&#39;, {
+    method: &#39;POST&#39;, headers: { &#39;Content-Type&#39;: &#39;application/json&#39; },
+    body: JSON.stringify({ user_id: STATE.user.user_id, emoji_id: eid, to_user_id: toUid, from_name: STATE.user.full_name })
+  }).then(r =&gt; r.json());
+  if (!res.ok) { toast(res.error, true); return; }
+  STATE.user.diamonds = res.diamonds;
+  if (!toUid) {
+    if (!STATE.extras.owned_emojis.includes(eid)) STATE.extras.owned_emojis.push(eid);
+    STATE.extras.status_emoji = res.emoji.icon;
+  }
+  updateUserUI(); renderEmojis77();
+  toast(toUid ? `🎁 ${res.emoji.icon} do‘stingizga yuborildi!` : `✨ ${res.emoji.icon} profilingizga taqildi!`);
+}
+
+async function handleProClaimOrShop() {
+  if (!STATE.pro.is_pro) {
+    selectShopPkg(&#39;pro_30&#39;, &#39;👑 PRO Obuna (25 000 so‘m)&#39;);
+    document.getElementById(&#39;shop-card&#39;).scrollIntoView({ behavior: &#39;smooth&#39; });
+    return;
+  }
+  const res = await fetch(&#39;/api/pro/claim&#39;, {
+    method: &#39;POST&#39;, headers: { &#39;Content-Type&#39;: &#39;application/json&#39; },
+    body: JSON.stringify({ user_id: STATE.user.user_id })
+  }).then(r =&gt; r.json());
+  if (!res.ok) { toast(res.error, true); return; }
+  STATE.user.coins = res.coins; STATE.user.diamonds = res.diamonds; STATE.pro.can_claim_pro = false;
+  updateUserUI(); renderProUI();
+  toast(&#39;💎 +100 🪙 va +5 💎 olindi!&#39;);
+}
+
+function renderProUI() {
+  const txt = document.getElementById(&#39;pro-status-txt&#39;);
+  const btn = document.getElementById(&#39;btn-pro-action&#39;);
+  if (STATE.pro.is_pro || STATE.isAdmin) {
+    txt.innerHTML = `✅ &lt;b&gt;PRO Faol!&lt;/b&gt; (${STATE.pro.expires_at || &#39;Cheksiz&#39;}). Kuniga &lt;b&gt;+100 🪙 &amp; +5 💎&lt;/b&gt;!`;
+    btn.textContent = STATE.pro.can_claim_pro ? &#39;💎 Bugungi +100 🪙 &amp; +5 💎 ni olish&#39; : &#39;✅ Bugungi PRO bonus olindi&#39;;
+    btn.disabled = !STATE.pro.can_claim_pro &amp;&amp; !STATE.isAdmin;
+  } else {
+    btn.textContent = &#39;👑 PRO Obuna sotib olish (Chek orqali)&#39;;
+    btn.disabled = false;
+  }
+}
+
+function renderProfileCustom() {
+  const ag = document.getElementById(&#39;avatars-grid&#39;);
+  if (ag) {
+    ag.innerHTML = (STATE.catalogs.avatars || []).map(a =&gt; {
+      const locked = a.pro &amp;&amp; !STATE.pro.is_pro &amp;&amp; !STATE.isAdmin;
+      const sel = STATE.extras.avatar === a.icon;
+      return `&lt;button class=&quot;icon-btn&quot; style=&quot;font-size:22px;opacity:${locked?0.4:1};border-color:${sel?&#39;var(--gold)&#39;:&#39;rgba(255,255,255,0.15)&#39;};&quot; onclick=&quot;pickAvatar(&#39;${a.icon}&#39;)&quot;&gt;${a.icon}${locked?&#39;🔒&#39;:&#39;&#39;}&lt;/button&gt;`;
+    }).join(&#39;&#39;);
+  }
+  const bg = document.getElementById(&#39;pro-badges-grid&#39;);
+  if (bg) {
+    bg.innerHTML = (STATE.catalogs.badges || []).map(b =&gt; {
+      const locked = !STATE.pro.is_pro &amp;&amp; !STATE.isAdmin;
+      const sel = STATE.extras.pro_badge === b.icon;
+      return `&lt;button class=&quot;icon-btn&quot; style=&quot;opacity:${locked?0.4:1};border-color:${sel?&#39;var(--gold)&#39;:&#39;rgba(255,255,255,0.15)&#39;};&quot; onclick=&quot;pickBadge(&#39;${b.icon}&#39;)&quot;&gt;${b.icon} ${b.name}&lt;/button&gt;`;
+    }).join(&#39;&#39;);
+  }
+}
+
+async function pickAvatar(icon) {
+  const res = await fetch(&#39;/api/profile/customize&#39;, { method: &#39;POST&#39;, headers: { &#39;Content-Type&#39;: &#39;application/json&#39; }, body: JSON.stringify({ user_id: STATE.user.user_id, avatar: icon }) }).then(r =&gt; r.json());
+  if (!res.ok) { toast(res.error, true); return; }
+  STATE.extras.avatar = icon; updateUserUI(); renderProfileCustom(); toast(&#39;🖼 Avatarka yangilandi!&#39;);
+}
+
+async function pickBadge(icon) {
+  const res = await fetch(&#39;/api/profile/customize&#39;, { method: &#39;POST&#39;, headers: { &#39;Content-Type&#39;: &#39;application/json&#39; }, body: JSON.stringify({ user_id: STATE.user.user_id, pro_badge: icon }) }).then(r =&gt; r.json());
+  if (!res.ok) { toast(res.error, true); return; }
+  STATE.extras.pro_badge = icon; updateUserUI(); renderProfileCustom(); toast(&#39;🏅 Nishon taqildi!&#39;);
+}
+
+async function transferCurrency(currency) {
+  const to_user_id = Number(document.getElementById(&#39;tr-uid&#39;).value);
+  const amount = Number(document.getElementById(&#39;tr-amt&#39;).value);
+  const res = await fetch(&#39;/api/transfer&#39;, {
+    method: &#39;POST&#39;, headers: { &#39;Content-Type&#39;: &#39;application/json&#39; },
+    body: JSON.stringify({ from_user_id: STATE.user.user_id, to_user_id, currency, amount })
+  }).then(r =&gt; r.json());
+  if (!res.ok) { toast(res.error, true); return; }
+  STATE.user.coins = res.coins; STATE.user.diamonds = res.diamonds; updateUserUI();
+  toast(`✅ ${amount} ${currency===&#39;diamonds&#39;?&#39;💎&#39;:&#39;🪙&#39;} o‘tkazildi!`);
+}
+
+// ============================================================================
+// GAMES, LEADERBOARD, CLANS, LETTERS, CHAT, ADMIN
+// ============================================================================
+function renderGamesSection(sec) {
+  STATE.activeGameSection = sec;
+  document.querySelectorAll(&#39;#game-sec-pills .pill&#39;).forEach(p =&gt; p.classList.toggle(&#39;active&#39;, p.dataset.sec === sec));
+  const box = document.getElementById(&#39;games-content&#39;);
+  if (sec !== &#39;seasons&#39;) document.body.className = &#39;&#39;;
+  if (sec === &#39;group&#39;) {
+    const url = STATE.botUsername ? `https://t.me/${STATE.botUsername}?startgroup=true` : &#39;#&#39;;
+    box.innerHTML = `&lt;div class=&quot;card&quot;&gt;&lt;h3&gt;👥 Guruh o‘yinlari (10 rolli Mafiya!)&lt;/h3&gt;&lt;a href=&quot;${url}&quot; target=&quot;_blank&quot; class=&quot;pauk-btn&quot; style=&quot;display:block;text-align:center;text-decoration:none;&quot;&gt;➕ Botni guruhga qo‘shish&lt;/a&gt;&lt;/div&gt;` +
+      window.PAUK_CATALOG.group.map(g =&gt; `&lt;div class=&quot;card&quot;&gt;&lt;h3&gt;${g.icon} ${g.name} &lt;code style=&quot;margin-left:auto;color:var(--gold);&quot;&gt;${g.cmd}&lt;/code&gt;&lt;/h3&gt;&lt;p class=&quot;muted&quot;&gt;${g.desc}&lt;/p&gt;&lt;/div&gt;`).join(&#39;&#39;);
+  } else if (sec === &#39;records&#39; || sec === &#39;twoPlayer&#39; || sec === &#39;solo&#39;) {
+    const snum = sec === &#39;records&#39; ? 2 : sec === &#39;twoPlayer&#39; ? 3 : 5;
+    box.innerHTML = `&lt;div class=&quot;games-grid&quot;&gt;${window.PAUK_CATALOG[sec].map(g =&gt; `&lt;div class=&quot;game-card&quot; onclick=&quot;openGame(&#39;${g.id}&#39;,&#39;${g.name}&#39;,${snum})&quot;&gt;&lt;div class=&quot;gc-icon&quot;&gt;${g.icon}&lt;/div&gt;&lt;div class=&quot;gc-name&quot;&gt;${g.name}&lt;/div&gt;&lt;div class=&quot;gc-desc&quot;&gt;${g.desc}&lt;/div&gt;&lt;/div&gt;`).join(&#39;&#39;)}&lt;/div&gt;`;
+  } else if (sec === &#39;seasons&#39;) {
+    const s = STATE.activeSeason; document.body.className = &#39;season-&#39; + s; window.SeasonAudio.setSeason(s);
+    box.innerHTML = `&lt;div class=&quot;sec-pills&quot;&gt;${[[&#39;winter&#39;,&#39;❄️ Qish&#39;],[&#39;autumn&#39;,&#39;🍂 Kuz&#39;],[&#39;summer&#39;,&#39;☀️ Yoz&#39;],[&#39;spring&#39;,&#39;🌸 Bahor&#39;]].map(([id,l])=&gt;`&lt;button class=&quot;pill ${id===s?&#39;active&#39;:&#39;&#39;}&quot; onclick=&quot;STATE.activeSeason=&#39;${id}&#39;;renderGamesSection(&#39;seasons&#39;)&quot;&gt;${l}&lt;/button&gt;`).join(&#39;&#39;)}&lt;/div&gt;&lt;div class=&quot;games-grid&quot;&gt;${window.PAUK_CATALOG.seasons[s].map(g=&gt;`&lt;div class=&quot;game-card&quot; onclick=&quot;openGame(&#39;${g.id}&#39;,&#39;${g.name}&#39;,4)&quot;&gt;&lt;div class=&quot;gc-icon&quot;&gt;${g.icon}&lt;/div&gt;&lt;div class=&quot;gc-name&quot;&gt;${g.name}&lt;/div&gt;&lt;div class=&quot;gc-desc&quot;&gt;${g.desc}&lt;/div&gt;&lt;/div&gt;`).join(&#39;&#39;)}&lt;/div&gt;`;
+  } else if (sec === &#39;online&#39;) {
+    box.innerHTML = `&lt;div class=&quot;card&quot;&gt;&lt;div style=&quot;display:flex;gap:6px;&quot;&gt;&lt;input id=&quot;join-code&quot; class=&quot;pauk-input&quot; placeholder=&quot;6 xonali kod&quot;&gt;&lt;button class=&quot;pauk-btn&quot; onclick=&quot;joinRoomByCode()&quot;&gt;Kirish&lt;/button&gt;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;games-grid&quot;&gt;${window.PAUK_CATALOG.online.map(g=&gt;`&lt;div class=&quot;game-card&quot; onclick=&quot;openOnlineGame(&#39;${g.id}&#39;,&#39;${g.name}&#39;)&quot;&gt;&lt;div class=&quot;gc-icon&quot;&gt;${g.icon}&lt;/div&gt;&lt;div class=&quot;gc-name&quot;&gt;${g.name}&lt;/div&gt;&lt;div class=&quot;gc-desc&quot;&gt;${g.desc}&lt;/div&gt;&lt;/div&gt;`).join(&#39;&#39;)}&lt;/div&gt;`;
+  } else if (sec === &#39;suggest&#39;) {
+    box.innerHTML = `&lt;div class=&quot;card&quot;&gt;&lt;h3&gt;💡 Adminga murojaat&lt;/h3&gt;&lt;textarea id=&quot;sugg-text&quot; class=&quot;pauk-textarea&quot; placeholder=&quot;Qanday o‘yin xohlaysiz?&quot;&gt;&lt;/textarea&gt;&lt;button class=&quot;pauk-btn&quot; style=&quot;width:100%;margin-top:8px;&quot; onclick=&quot;submitSuggestion()&quot;&gt;🚀 Yuborish&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;card&quot;&gt;&lt;h3&gt;🔥 Takliflar&lt;/h3&gt;&lt;div id=&quot;sugg-list&quot;&gt;&lt;/div&gt;&lt;/div&gt;`;
+    loadSuggestions();
+  }
+}
+
+function openGame(gameId, name, section, roomCtx = null) {
+  if (STATE.currentDestroy) { STATE.currentDestroy(); STATE.currentDestroy = null; }
+  STATE.currentGame = { gameId, name, section }; STATE.currentRoomCtx = roomCtx;
+  document.getElementById('gm-title').textContent = name;
+  document.getElementById('gm-restart-btn').style.display = 'inline-block';
+  document.getElementById('gm-room-bar').style.display = roomCtx ? 'block' : 'none';
+  document.getElementById('game-modal').classList.add('open');
+  STATE.currentDestroy = window.PaukGames.launch(gameId, document.getElementById('gm-stage'), async score => {
+    const res = await fetch('/api/score', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: STATE.user.user_id, game_id: gameId, section, score }) }).then(r => r.json());
+    if (res.ok) {
+      STATE.user.coins = res.coins; STATE.user.games_played++; updateUserUI();
+      toast(res.coins_earned > 0 ? `🏆 ${score} ball | +${res.coins_earned} 🪙` : `🏆 ${score} ball (${res.pending_points}/1000 → 1 🪙)`);
+    }
+  }, roomCtx);
+}
+
+async function openOnlineGame(gameId, name, existingCode = null) {
+  let code = existingCode, inviteUrl = '';
+  if (!code) {
+    const r = await fetch('/api/rooms/create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game_id: gameId, user_id: STATE.user.user_id, full_name: STATE.user.full_name }) }).then(x => x.json());
+    code = r.code; inviteUrl = r.invite_url;
+  }
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const ws = new WebSocket(`${proto}//${location.host}/ws/room/${code}?uid=${STATE.user.user_id}&name=${encodeURIComponent(STATE.user.full_name)}`);
+  const roomCtx = { code, mySlot: 1, vsBot: false, onMsg: null, send: o => ws.readyState === 1 && ws.send(JSON.stringify(o)) };
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'room_update') {
+      if (m.your_slot) roomCtx.mySlot = m.your_slot;
+      document.getElementById('gm-room-bar').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;"><span>🌐 Xona: <b>${code}</b></span><div><button class="icon-btn" onclick="navigator.clipboard?.writeText('${inviteUrl}');toast('Nusxalandi!')">🔗</button> <button class="icon-btn" onclick="STATE.currentRoomCtx.vsBot=true;toast('🤖 Bot yoqildi')">🤖</button></div></div>`;
+    } else if (roomCtx.onMsg) roomCtx.onMsg(m);
+  };
+  openGame(gameId, name, 6, roomCtx);
+}
+async function joinRoomByCode() {
+  const code = document.getElementById('join-code').value.trim().toUpperCase(); if (!code) return;
+  const r = await fetch(`/api/rooms/${code}`).then(x => x.json());
+  if (!r.ok) { toast('Xona topilmadi!', true); return; }
+  openOnlineGame(r.game_id, 'Online', code);
+}
+function restartCurrentGame() { if (STATE.currentGame) openGame(STATE.currentGame.gameId, STATE.currentGame.name, STATE.currentGame.section, STATE.currentRoomCtx); }
+function closeGameModal() { if (STATE.currentDestroy) { STATE.currentDestroy(); STATE.currentDestroy = null; } document.getElementById('game-modal').classList.remove('open'); }
+
+async function loadLeaderboard(mode = 'records') {
+  const r = await fetch(`/api/leaderboard?mode=${mode}`).then(x => x.json());
+  document.getElementById('lb-list').innerHTML = r.items.map((u, i) => `<div class="lb-row"><span><span class="lb-rank">${i<3?['🥇','🥈','🥉'][i]:'#'+(i+1)}</span> ${u.full_name}</span><b>${u.score} ${mode==='diamonds'?'💎':mode==='coins'?'🪙':'ball'}</b></div>`).join('') || '&lt;p class=&quot;muted&quot;&gt;Bo‘sh&lt;/p&gt;';
+}
+async function loadClans() {
+  const r = await fetch(`/api/clans?user_id=${STATE.user.user_id}`).then(x => x.json());
+  document.getElementById('clans-list').innerHTML = r.clans.map((c, i) => `<div class="lb-row"><span><b>#${i+1} ${c.tag} ${c.name}</b> (${c.members} • ${c.total_coins} 🪙)</span>${r.my_clan_id===c.id?'✅':'<button class="vote-btn" onclick="joinClan('+c.id+')">Kirish</button>'}</div>`).join('') || '&lt;p class=&quot;muted&quot;&gt;Klanlar yo‘q&lt;/p&gt;';
+}
+async function createClan() { const name = document.getElementById('clan-name').value.trim(); const r = await fetch('/api/clans/create',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:STATE.user.user_id,name})}).then(x=>x.json()); toast(r.ok?'⚔️ Klan ochildi!':r.error,!r.ok); loadClans(); }
+async function joinClan(cid) { await fetch('/api/clans/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:STATE.user.user_id,clan_id:cid})}); loadClans(); }
+
+function renderDaily() {
+  document.getElementById('ui-streak').textContent = STATE.user.daily_streak;
+  document.getElementById('daily-grid').innerHTML = STATE.dailyRewards.map((r, i) => `<div class="day-box ${i+1<=STATE.user.daily_streak?'claimed':''}"><div>${i+1}-kun</div><b>${r} 🪙</b></div>`).join('');
+  document.getElementById('btn-claim-daily').disabled = !STATE.canClaimDaily;
+}
+async function claimDaily() {
+  const r = await fetch('/api/daily/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: STATE.user.user_id }) }).then(x => x.json());
+  if (!r.ok) { toast(r.error, true); return; }
+  STATE.user.coins = r.coins; STATE.user.daily_streak = r.streak; STATE.canClaimDaily = false;
+  updateUserUI(); renderDaily(); toast(`🎁 +${r.reward} 🪙!`);
+}
+
+const WHEEL_SEG = ['50','100','200','75','350','150','500','1000'], WHEEL_COL = ['#ef4444','#3b82f6','#10b981','#f59e0b','#8b5cf6','#06b6d4','#ec4899','#eab308'];
+let wheelAngle = 0;
+function drawWheel(rot = 0) {
+  const cv = document.getElementById('wheel-canvas'); if (!cv) return;
+  const ctx = cv.getContext('2d'), R = 105, arc = Math.PI/4;
+  ctx.clearRect(0,0,210,210);
+  for (let i = 0; i < 8; i++) {
+    const a = rot + i*arc - Math.PI/2;
+    ctx.beginPath(); ctx.moveTo(R,R); ctx.arc(R,R,R-2,a,a+arc); ctx.closePath(); ctx.fillStyle = WHEEL_COL[i]; ctx.fill();
+    ctx.save(); ctx.translate(R,R); ctx.rotate(a+arc/2); ctx.fillStyle='#fff'; ctx.font='bold 12px sans-serif'; ctx.textAlign='right'; ctx.fillText(WHEEL_SEG[i]+'🪙', R-12, 4); ctx.restore();
+  }
+}
+async function spinWheel() {
+  const r = await fetch('/api/wheel/spin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: STATE.user.user_id }) }).then(x => x.json());
+  if (!r.ok) { toast(r.error, true); return; }
+  wheelAngle += Math.PI*6 - r.index*(Math.PI/4); drawWheel(wheelAngle);
+  STATE.user.coins = r.coins; updateUserUI(); toast(`🎡 Yutuq: ${r.prize.label}!`);
+}
+async function openCase(cid) {
+  const r = await fetch('/api/cases/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: STATE.user.user_id, case_id: cid }) }).then(x => x.json());
+  if (!r.ok) { toast(r.error, true); return; }
+  STATE.user.coins = r.coins; updateUserUI(); toast(`🎰 ${r.case_name}: +${r.won} 🪙!`);
+}
+async function redeemPromo() {
+  const r = await fetch('/api/promo/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: STATE.user.user_id, code: document.getElementById('promo-in').value }) }).then(x => x.json());
+  if (!r.ok) { toast(r.error, true); return; }
+  STATE.user.coins = r.coins; updateUserUI(); toast(`🎟 +${r.reward} 🪙!`);
+}
+
+async function submitSuggestion() {
+  const text = document.getElementById('sugg-text').value.trim(); if (!text) return;
+  await fetch('/api/suggestions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: STATE.user.user_id, author_name: STATE.user.full_name, category: 'Taklif', text }) });
+  document.getElementById('sugg-text').value = ''; document.getElementById('thanks-pop').classList.add('show'); loadSuggestions();
+}
+async function loadSuggestions() {
+  const r = await fetch(`/api/suggestions?user_id=${STATE.user.user_id}`).then(x => x.json());
+  document.getElementById('sugg-list').innerHTML = r.items.map(s => `<div class="sugg-item"><div style="display:flex;justify-content:space-between;"><b>${s.author_name}</b><button class="vote-btn ${s.voted?'voted':''}" onclick="voteSugg(${s.id})">👍 ${s.votes}</button></div><p style="margin:4px 0 0;font-size:12.5px;">${s.text}</p></div>`).join('');
+}
+async function voteSugg(id) { await fetch(`/api/suggestions/${id}/vote`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:STATE.user.user_id})}); loadSuggestions(); }
+
+async function loadLetters() {
+  const r = await fetch(`/api/letters?user_id=${STATE.user.user_id}`).then(x => x.json());
+  document.getElementById('letters-list').innerHTML = r.items.map(l => `<div class="letter-item"><b>${l.from_name}</b> ${l.revealed?'':`&lt;button class=&quot;icon-btn&quot; onclick=&quot;revealLet(${l.id})&quot;&gt;🔍 50🪙&lt;/button&gt;`}<p style="margin:4px 0 0;">${l.message}</p></div>`).join('') || '&lt;p class=&quot;muted&quot;&gt;Xatlar yo‘q.&lt;/p&gt;';
+}
+async function sendSecretLetter() {
+  const r = await fetch('/api/letters/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to_user_id: Number(document.getElementById('let-to').value), from_user_id: STATE.user.user_id, from_name: STATE.user.full_name, message: document.getElementById('let-msg').value }) }).then(x => x.json());
+  if (!r.ok) { toast(r.error, true); return; }
+  document.getElementById('let-msg').value = ''; toast('✉️ Yuborildi!');
+}
+async function revealLet(id) {
+  const r = await fetch('/api/letters/reveal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_id: STATE.user.user_id, letter_id: id }) }).then(x => x.json());
+  if (!r.ok) { toast(r.error, true); return; }
+  STATE.user.coins = r.coins; updateUserUI(); loadLetters();
+}
+function copyLetterLink() { navigator.clipboard?.writeText(`https://t.me/${STATE.botUsername}?start=letter_${STATE.user.user_id}`); toast('🔗 Nusxalandi!'); }
+function copyRefLink() { navigator.clipboard?.writeText(`https://t.me/${STATE.botUsername}?start=ref_${STATE.user.user_id}`); toast('🤝 Nusxalandi!'); }
+
+let chatWS = null;
+async function initGlobalChat() {
+  const box = document.getElementById('chat-box');
+  const h = await fetch('/api/chat/history').then(r => r.json()).catch(() => ({ messages: [] }));
+  box.innerHTML = ''; (h.messages || []).forEach(appendChat);
+  if (!chatWS || chatWS.readyState > 1) {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    chatWS = new WebSocket(`${proto}//${location.host}/ws/chat`);
+    chatWS.onmessage = e => appendChat(JSON.parse(e.data));
+  }
+}
+function appendChat(m) {
+  const box = document.getElementById('chat-box'); if (!box) return;
+  const d = document.createElement('div'); d.style.cssText = 'background:rgba(255,255,255,0.06);padding:6px 8px;border-radius:9px;font-size:12px;';
+  d.innerHTML = `<b style="color:${m.is_pro?'#c084fc':'var(--gold)'};">${m.badge||''} ${m.author_name}:</b> ${m.text}`;
+  box.appendChild(d); box.scrollTop = box.scrollHeight;
+}
+function sendChatMsg() {
+  const inp = document.getElementById('chat-in'); const text = inp.value.trim();
+  if (!text || !chatWS || chatWS.readyState !== 1) return;
+  chatWS.send(JSON.stringify({ user_id: STATE.user.user_id, author_name: STATE.user.full_name, text })); inp.value = '';
+}
+
+async function loadGiftsAndAdmin() {
+  const gr = await fetch(`/api/gifts?user_id=${STATE.user.user_id}`).then(r => r.json());
+  document.getElementById('my-gifts-list').innerHTML = gr.gifts.length
+    ? gr.gifts.map(g => `<span style="padding:5px 9px;border-radius:10px;background:rgba(255,255,255,0.08);font-size:12px;">${g.gift_icon} ${g.gift_name} (${g.from_name})</span>`).join('')
+    : '&lt;p class=&quot;muted&quot;&gt;Hali sovg‘alar yo‘q.&lt;/p&gt;';
+
+  if (!STATE.isAdmin) return;
+  document.getElementById('admin-card').style.display = 'block';
+  const st = await fetch(`/api/admin/stats?user_id=${STATE.user.user_id}`).then(r => r.json());
+  if (st.ok) document.getElementById('admin-stats').innerHTML = `👥 ${st.users_count} foydalanuvchi | ✉️ ${st.letters_count} xat | 💡 ${st.suggestions_count} taklif`;
+  const ord = await fetch(`/api/admin/orders?user_id=${STATE.user.user_id}`).then(r => r.json());
+  document.getElementById('admin-orders-list').innerHTML = ord.orders && ord.orders.length
+    ? ord.orders.map(o => `<div class="letter-item"><b>#${o.id} ${o.user_name}</b> (${o.user_id}) — ${o.package_title} (${o.price})<div style="display:flex;gap:6px;margin-top:6px;"><button class="pauk-btn" style="flex:1;padding:6px;" onclick="decideOrder(${o.id},true)">✅ Tasdiqlash</button><button class="pauk-btn sec" style="flex:1;padding:6px;" onclick="decideOrder(${o.id},false)">❌ Rad</button></div></div>`).join('')
+    : '&lt;p class=&quot;muted&quot;&gt;Kutilayotgan cheklar yo‘q.&lt;/p&gt;';
+}
+async function decideOrder(oid, approve) {
+  await fetch('/api/admin/orders/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ admin_id: STATE.user.user_id, order_id: oid, approve }) });
+  toast(approve ? '✅ Tasdiqlandi!' : '❌ Rad etildi'); loadGiftsAndAdmin();
+}
+async function adminGive(currency) {
+  await fetch('/api/admin/currency', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ admin_id: STATE.user.user_id, target_id: Number(document.getElementById('adm-uid').value), amount: Number(document.getElementById('adm-amt').value), currency }) });
+  toast('✅ Bajarildi!');
+}
+async function adminGrantPro() {
+  await fetch('/api/admin/pro', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ admin_id: STATE.user.user_id, target_id: Number(document.getElementById('adm-prouid').value), days: 30 }) });
+  toast('👑 30 kun PRO berildi!');
+}
+async function adminBan(action) {
+  await fetch('/api/admin/ban', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ admin_id: STATE.user.user_id, target_id: Number(document.getElementById('adm-banuid').value), action }) });
+  toast('✅ Bajarildi!');
+}
+async function adminManage(action) {
+  await fetch('/api/admin/manage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ admin_id: STATE.user.user_id, target_id: Number(document.getElementById('adm-newadm').value), action }) });
+  toast('👑 Admin yangilandi!');
+}
+async function adminBroadcast() {
+  const r = await fetch('/api/admin/broadcast', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ admin_id: STATE.user.user_id, text: document.getElementById('adm-bcast').value }) }).then(x => x.json());
+  toast(`📢 ${r.sent || 0} kishiga yuborildi!`);
+}
+async function adminClearChat() {
+  await fetch('/api/admin/chat/clear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ admin_id: STATE.user.user_id }) });
+  toast('🧹 Chat tozalandi!');
+}
+
+function updateUserUI() {
+  document.getElementById('ui-coins').textContent = STATE.isAdmin ? '♾️' : STATE.user.coins;
+  document.getElementById('ui-diamonds').textContent = STATE.isAdmin ? '♾️' : STATE.user.diamonds;
+  const badge = (STATE.pro.is_pro ? (STATE.extras.pro_badge || '💎') : '') + (STATE.extras.status_emoji || '');
+  document.getElementById('prof-name').textContent = `${badge} ${STATE.user.full_name}`.trim();
+  document.getElementById('prof-id').textContent = STATE.user.user_id;
+  document.getElementById('prof-coins').textContent = STATE.isAdmin ? '♾️' : STATE.user.coins;
+  document.getElementById('prof-dia').textContent = STATE.isAdmin ? '♾️' : STATE.user.diamonds;
+  document.getElementById('prof-games').textContent = STATE.user.games_played;
+  document.getElementById('prof-avatar-big').textContent = STATE.extras.avatar || '🧑‍🎄';
+}
+
+document.querySelectorAll('.bnav button').forEach(btn => {
+  btn.onclick = () => {
+    const p = btn.dataset.page;
+    document.querySelectorAll('.bnav button').forEach(b => b.classList.remove('active')); btn.classList.add('active');
+    document.querySelectorAll('.page').forEach(pg => pg.classList.remove('active')); document.getElementById('page-' + p).classList.add('active');
+    if (p === 'games') renderGamesSection(STATE.activeGameSection);
+    if (p === 'rank') { loadLeaderboard('records'); loadClans(); }
+    if (p === 'daily') { renderDaily(); drawWheel(wheelAngle); renderProUI(); renderShopAndEmojis(); }
+    if (p === 'letters') { loadLetters(); initGlobalChat(); }
+    if (p === 'profile') { renderProfileCustom(); loadGiftsAndAdmin(); }
+  };
+});
+document.querySelectorAll('#game-sec-pills .pill').forEach(p => p.onclick = () => renderGamesSection(p.dataset.sec));
+document.querySelectorAll('#lb-pills .pill').forEach(p => p.onclick = () => {
+  document.querySelectorAll('#lb-pills .pill').forEach(x => x.classList.remove('active')); p.classList.add('active'); loadLeaderboard(p.dataset.mode);
+});
+document.getElementById('btn-audio').onclick = () => {
+  const on = window.SeasonAudio.toggle(); document.getElementById('btn-audio').textContent = on ? '🔊' : '🔇';
+};
+
+async function boot() {
+  startCountdown(); init3DTree();
+  const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+  const payload = { user_id: u ? u.id : 100001, full_name: u ? [u.first_name, u.last_name].filter(Boolean).join(' ') : 'PAUK Mehmon', username: u ? (u.username || '') : '' };
+  const res = await fetch('/api/init', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then(r => r.json()).catch(() => null);
+  if (res && res.ok) {
+    STATE.user = res.user; STATE.isAdmin = res.is_admin; STATE.pro = res.pro; STATE.extras = res.extras;
+    STATE.catalogs = res.catalogs; STATE.botUsername = res.bot_username; STATE.ornaments = res.ornaments || [];
+    STATE.dailyRewards = res.daily_rewards; STATE.canClaimDaily = res.can_claim_daily;
+    updateUserUI(); renderOrnaments3D(); renderSkinsAndAtmos();
+    applySkinVisual(STATE.extras.active_skin); applyAtmosVisual(STATE.extras.active_atmos);
+    loadMyQuizTree();
+  }
+  const sp = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('startapp') || '';
+  if (sp.startsWith('tree_')) openFriendQuizTree(Number(sp.slice(5)));
+  else if (sp.startsWith('letter_')) { document.querySelector('[data-page="letters"]').click(); document.getElementById('let-to').value = sp.slice(7); }
+}
+boot();
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
