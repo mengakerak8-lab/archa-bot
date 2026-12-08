@@ -55,8 +55,10 @@ background: linear-gradient(90deg, rgba(255,42,75,0.16), rgba(56,189,248,0.12));
 border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 5px 10px; font-size: 11.5px;
 }
 .cd-nums { font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
-​.page { display: none; padding: 12px 13px; max-width: 540px; margin: 0 auto; animation: fadeIn .2s ease; }
-.page.active { display: block; }
+​.page { display: none !important; padding: 11px 12px; max-width: 540px; margin: 0 auto; animation: fadeIn .2s ease; }
+.page.active { display: block !important; }
+.sub-panel { display: none; }
+.sub-panel.active { display: block; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 ​.card {
 background: var(--card); border: 1px solid var(--card-border);
@@ -66,7 +68,7 @@ box-shadow: 0 8px 24px rgba(0,0,0,0.35);
 .card h3 { margin: 0 0 8px; font-size: 15.5px; display: flex; align-items: center; gap: 6px; }
 .muted { color: var(--muted); font-size: 12px; margin: 0; }
 ​#tree-canvas-wrap {
-width: 100%; height: 370px; border-radius: 20px; overflow: hidden; position: relative;
+width: 100%; height: 330px; min-height: 330px; border-radius: 20px; overflow: hidden; position: relative;
 border: 1px solid var(--card-border); background: radial-gradient(circle at 50% 35%, #162447, #04060e);
 touch-action: none; margin-bottom: 10px;
 }
@@ -99,6 +101,7 @@ border-radius: 15px; padding: 11px 9px; cursor: pointer; display: flex; flex-dir
 .gc-name { font-weight: 700; font-size: 13px; }
 .gc-desc { font-size: 11px; color: var(--muted); line-height: 1.3; }
 ​.pauk-btn {
+background: #ff2a4b;
 background: linear-gradient(135deg, var(--accent), #b91c1c);
 color: #fff; border: none; border-radius: 12px; padding: 10px 12px;
 font-weight: 700; font-size: 13px; cursor: pointer;
@@ -199,7 +202,7 @@ display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px 3px 8px;
 <span class="cd-nums" id="ui-countdown">--k : --s : --d : --s</span>
 </div>
 </div>
-​<!-- 1. PREMIUM 3D ARCHA -->
+​<!-- 1. PREMIUM 3D ARCHA (BO'LIMLARGA BO'LINGAN) -->
 <section id="page-tree" class="page active">
 <div id="tree-canvas-wrap">
 <div class="tree-hint">👆 Aylantirish | 🔍 Yaqinlashtirish: + / -</div>
@@ -210,7 +213,13 @@ display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px 3px 8px;
 <button class="pauk-btn sec" style="flex:1;padding:8px 5px;font-size:11.5px;" onclick="zoomTree(-0.7)">🔍+</button>
 <button class="pauk-btn sec" style="flex:1;padding:8px 5px;font-size:11.5px;" onclick="zoomTree(0.7)">🔍-</button>
 </div>
-​<!-- BAND 2, 3, 4: 11+33 QUIZ TREE -->
+​<div class="sec-pills" id="tree-sub-pills">
+<button class="pill active" onclick="switchSubTab('tree','quiz',this)">📝 Test (11+33)</button>
+<button class="pill" onclick="switchSubTab('tree','skins',this)">🎨 9 Dizayn</button>
+<button class="pill" onclick="switchSubTab('tree','atmos',this)">🌌 Atmosfera</button>
+<button class="pill" onclick="switchSubTab('tree','orn',this)">✨ Bezash</button>
+</div>
+​<div id="sub-tree-quiz" class="sub-panel active">
 <div class="card" style="border-color:rgba(255,209,102,0.45);">
 <h3>🎄 Do‘stlar Testi (11 savol + 33 zaxira)</h3>
 <p class="muted" id="qt-status">11 ta savol tuzing — do‘stingiz qancha ko‘p topsa, ismli o‘yinchog‘i 3D archangizda shuncha balandroqqa osiladi!</p>
@@ -224,12 +233,14 @@ display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px 3px 8px;
 </div>
 <div id="qt-friends-list" style="margin-top:8px;"></div>
 </div>
-​<!-- BAND 6: 9 TREE DESIGNS -->
+</div>
+​<div id="sub-tree-skins" class="sub-panel">
 <div class="card">
 <h3>🎨 9 xil 3D Archa Dizaynlari (2 Free + 7 PRO)</h3>
 <div class="orn-grid" id="skins-grid"></div>
 </div>
-​<!-- BAND 6: 3 ATMOSPHERES + MP3 -->
+</div>
+​<div id="sub-tree-atmos" class="sub-panel">
 <div class="card">
 <h3>🌌 Atmosfera (Free / 17💎 / 19💎) va MP3</h3>
 <div class="orn-grid" id="atmos-grid" style="margin-bottom:9px;"></div>
@@ -242,12 +253,15 @@ display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px 3px 8px;
 </div>
 <audio id="custom-mp3-player" loop></audio>
 </div>
-​<div class="card">
+</div>
+​<div id="sub-tree-orn" class="sub-panel">
+<div class="card">
 <h3>✨ Archani qo‘lda bezash</h3>
 <div class="orn-grid">
 <button class="orn-btn" onclick="addOrnament('ball','#ff2a4b',20)"><span>🔴</span>PAUK Shar<small>20 🪙</small></button>
 <button class="orn-btn" onclick="addOrnament('star','#ffd166',35)"><span>⭐</span>Yulduz<small>35 🪙</small></button>
 <button class="orn-btn" onclick="addOrnament('gift','#22c55e',40)"><span>🎁</span>Sovg‘a<small>40 🪙</small></button>
+</div>
 </div>
 </div>
 </section>
@@ -266,6 +280,11 @@ display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px 3px 8px;
 </section>
 ​<!-- 3. REYTING & KLANLAR -->
 <section id="page-rank" class="page">
+<div class="sec-pills" id="rank-sub-pills">
+<button class="pill active" onclick="switchSubTab('rank','lb',this)">🏆 Reytinglar</button>
+<button class="pill" onclick="switchSubTab('rank','clans',this)">⚔️ Klanlar</button>
+</div>
+<div id="sub-rank-lb" class="sub-panel active">
 <div class="card">
 <h3>🏆 Reyting</h3>
 <div class="sec-pills" id="lb-pills">
@@ -277,6 +296,8 @@ display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px 3px 8px;
 </div>
 <div id="lb-list" style="margin-top:8px;"></div>
 </div>
+</div>
+<div id="sub-rank-clans" class="sub-panel">
 <div class="card">
 <h3>⚔️ Klanlar Reytingi</h3>
 <div style="display:flex;gap:6px;margin-bottom:9px;">
@@ -285,16 +306,22 @@ display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px 3px 8px;
 </div>
 <div id="clans-list"></div>
 </div>
+</div>
 </section>
-​<!-- 4. SOVG'ALAR, PRO, DO'KON & 77 EMOJI -->
+​<!-- 4. SOVG'ALAR, PRO, DO'KON & 77 EMOJI (BO'LIMLARGA BO'LINGAN) -->
 <section id="page-daily" class="page">
+<div class="sec-pills" id="shop-sub-pills">
+<button class="pill active" onclick="switchSubTab('shop','pro',this)">💎 Olmos & PRO</button>
+<button class="pill" onclick="switchSubTab('shop','emojis',this)">✨ 77 Emoji</button>
+<button class="pill" onclick="switchSubTab('shop','bonus',this)">🎁 Bonus & Omad</button>
+</div>
+​<div id="sub-shop-pro" class="sub-panel active">
 <div class="card" style="border-color:#a855f7;background:linear-gradient(135deg,rgba(88,28,135,0.45),rgba(18,24,43,0.9));">
 <h3>💎 PRO Obuna (Kuniga +100 🪙 & +5 💎)</h3>
 <p class="muted" id="pro-status-txt">PRO obuna: kuniga +100 tanga, +5 olmos, 11 ta nishon, 7 ta avatarka, 7 ta PRO archa va barcha atmosferalar!</p>
 <button class="pauk-btn" id="btn-pro-action" style="width:100%;margin-top:9px;" onclick="handleProClaimOrShop()">💎 PRO Sotib olish / Olish</button>
 </div>
-​<!-- BAND 5: PUBG UC STYLE SHOP WITH RECEIPT -->
-<div class="card" id="shop-card">
+​<div class="card" id="shop-card">
 <h3>🛒 Do‘kon (Chek orqali sotib olish)</h3>
 <p class="muted">To‘lov kartasi: <b style="color:var(--gold);" id="shop-card-num">8600 ...</b></p>
 <div class="orn-grid" style="grid-template-columns:repeat(2,1fr);" id="shop-pkgs"></div>
@@ -309,7 +336,8 @@ display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px 3px 8px;
 <button class="pauk-btn" style="width:100%;" onclick="submitShopOrder()">✅ Chekni Adminga yuborish</button>
 </div>
 </div>
-​<!-- BAND 8: 77 PREMIUM EMOJIS -->
+</div>
+​<div id="sub-shop-emojis" class="sub-panel">
 <div class="card">
 <h3>✨ 77 ta Premium Emoji (Olmosga 💎)</h3>
 <p class="muted" style="margin-bottom:6px;">O‘zingizga taqish uchun bosing yoki do‘stingizga sovg‘a qiling!</p>
@@ -317,7 +345,9 @@ display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px 3px 8px;
 <input id="em77-search" class="pauk-input" placeholder="🔍 Qidirish (ayiq, toj, uzuk...)" oninput="renderEmojis77()" style="margin-bottom:8px;">
 <div class="emoji-grid-77" id="em77-grid"></div>
 </div>
-​<div class="card">
+</div>
+​<div id="sub-shop-bonus" class="sub-panel">
+<div class="card">
 <h3>🎁 7 Kunlik Sovg‘alar (Seriya: <span id="ui-streak">0</span>)</h3>
 <div class="daily-grid" id="daily-grid"></div>
 <button class="pauk-btn" id="btn-claim-daily" style="width:100%;" onclick="claimDaily()">🎁 Bugungi sovg‘ani olish</button>
@@ -340,9 +370,25 @@ display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px 3px 8px;
 <button class="pauk-btn" onclick="redeemPromo()">OK</button>
 </div>
 </div>
+</div>
 </section>
 ​<!-- 5. XATLAR & JONLI CHAT -->
 <section id="page-letters" class="page">
+<div class="sec-pills" id="chat-sub-pills">
+<button class="pill active" onclick="switchSubTab('chat','live',this)">💬 Umumiy Chat</button>
+<button class="pill" onclick="switchSubTab('chat','letters',this)">✉️ Sirli Xatlar</button>
+</div>
+<div id="sub-chat-live" class="sub-panel active">
+<div class="card">
+<h3>💬 Jonli Umumiy Chat</h3>
+<div id="chat-box" style="max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;margin-bottom:8px;padding:6px;background:rgba(0,0,0,0.28);border-radius:12px;"></div>
+<div style="display:flex;gap:6px;">
+<input id="chat-in" class="pauk-input" placeholder="Barchaga yozing...">
+<button class="pauk-btn" onclick="sendChatMsg()">➤</button>
+</div>
+</div>
+</div>
+<div id="sub-chat-letters" class="sub-panel">
 <div class="card">
 <h3>✉️ Yashirin Xatlar</h3>
 <button class="pauk-btn" style="width:100%;margin-bottom:10px;" onclick="copyLetterLink()">🔗 Xat havolamni nusxalash</button>
@@ -353,13 +399,6 @@ display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px 3px 8px;
 <div class="card">
 <h3>📬 Menga kelgan xatlar</h3>
 <div id="letters-list"></div>
-</div>
-<div class="card">
-<h3>💬 Jonli Umumiy Chat</h3>
-<div id="chat-box" style="max-height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;margin-bottom:8px;padding:6px;background:rgba(0,0,0,0.28);border-radius:12px;"></div>
-<div style="display:flex;gap:6px;">
-<input id="chat-in" class="pauk-input" placeholder="Barchaga yozing...">
-<button class="pauk-btn" onclick="sendChatMsg()">➤</button>
 </div>
 </div>
 </section>
@@ -376,13 +415,21 @@ display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px 3px 8px;
 </div>
 <button class="pauk-btn" style="width:100%;margin-top:10px;" onclick="copyRefLink()">🤝 Do‘st taklif qilish (+100 🪙)</button>
 </div>
-​<div class="card">
+​<div class="sec-pills" id="prof-sub-pills">
+<button class="pill active" onclick="switchSubTab('prof','look',this)">🖼 Ko‘rinish</button>
+<button class="pill" onclick="switchSubTab('prof','send',this)">💸 O‘tkazma</button>
+<button class="pill" onclick="switchSubTab('prof','gifts',this)">🎀 Sovg‘alar</button>
+</div>
+​<div id="sub-prof-look" class="sub-panel active">
+<div class="card">
 <h3>🖼 Avatarkalar (3 Free / 7 PRO)</h3>
 <div style="display:flex;gap:6px;flex-wrap:wrap;" id="avatars-grid"></div>
 <h3 style="margin-top:12px;">🏅 11 ta PRO Maxsus Nishon</h3>
 <div style="display:flex;gap:6px;flex-wrap:wrap;" id="pro-badges-grid"></div>
 </div>
-​<div class="card">
+</div>
+​<div id="sub-prof-send" class="sub-panel">
+<div class="card">
 <h3>💸 Do‘stga Tanga / Olmos O‘tkazish</h3>
 <input id="tr-uid" class="pauk-input" type="number" placeholder="Do‘st ID si" style="margin-bottom:6px;">
 <div style="display:flex;gap:6px;">
@@ -391,9 +438,12 @@ display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px 3px 8px;
 <button class="pauk-btn blue" onclick="transferCurrency('diamonds')">💎</button>
 </div>
 </div>
-​<div class="card">
+</div>
+​<div id="sub-prof-gifts" class="sub-panel">
+<div class="card">
 <h3>🎀 Mening Sovg‘alar Kolleksiyam</h3>
 <div id="my-gifts-list" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+</div>
 </div>
 ​<div class="card" id="admin-card" style="display:none;border-color:var(--gold);">
 <h3>🛡 Admin Panel (♾️ Cheksiz 🪙 & 💎)</h3>
@@ -471,14 +521,23 @@ const t = document.getElementById('toast');
 t.textContent = msg; t.style.background = err ? '#dc2626' : '#16a34a'; t.style.display = 'block';
 clearTimeout(t._tm); t._tm = setTimeout(() => t.style.display = 'none', 2600);
 }
+​function switchSubTab(group, sub, btn) {
+document.querySelectorAll('#' + group + '-sub-pills .pill').forEach(b => b.classList.remove('active'));
+if (btn) btn.classList.add('active');
+document.querySelectorAll('[id^="sub-' + group + '-"]').forEach(p => p.classList.remove('active'));
+const target = document.getElementById('sub-' + group + '-' + sub);
+if (target) target.classList.add('active');
+}
 ​function startCountdown() {
 const target = new Date('2027-01-01T00:00:00+05:00').getTime();
 const el = document.getElementById('ui-countdown');
-setInterval(() => {
+const tick = () => {
 const d0 = Math.max(0, target - Date.now());
 const d = Math.floor(d0/86400000), h = Math.floor((d0%86400000)/3600000), m = Math.floor((d0%3600000)/60000), s = Math.floor((d0%60000)/1000);
 el.textContent = ${d}k : ${String(h).padStart(2,&#39;0&#39;)}s : ${String(m).padStart(2,&#39;0&#39;)}d : ${String(s).padStart(2,&#39;0&#39;)}s;
-}, 1000);
+};
+tick();
+setInterval(tick, 1000);
 }
 ​// ============================================================================
 // BAND 1 & 4 & 6: PREMIUM 3D ARCHA (10 jagged layers, snow tips, pulsing garland, 5-point star, presents, 3D friend name sprites)
@@ -1255,7 +1314,8 @@ document.getElementById('btn-audio').onclick = () => {
 const on = window.SeasonAudio.toggle(); document.getElementById('btn-audio').textContent = on ? '🔊' : '🔇';
 };
 ​async function boot() {
-startCountdown(); init3DTree();
+try { startCountdown(); } catch (e) { console.error(e); }
+try { init3DTree(); } catch (e) { console.error(e); }
 const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
 const payload = { user_id: u ? u.id : 100001, full_name: u ? [u.first_name, u.last_name].filter(Boolean).join(' ') : 'PAUK Mehmon', username: u ? (u.username || '') : '' };
 const res = await fetch('/api/init', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then(r => r.json()).catch(() => null);
