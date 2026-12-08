@@ -176,7 +176,79 @@ async def init_db() -> None:
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 UNIQUE(owner_id, guest_id)
             );
+
+            CREATE TABLE IF NOT EXISTS promocodes (
+                code TEXT PRIMARY KEY,
+                reward INTEGER NOT NULL,
+                max_uses INTEGER DEFAULT 100,
+                used_count INTEGER DEFAULT 0,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS promo_uses (
+                code TEXT NOT NULL,
+                user_id INTEGER NOT NULL,
+                PRIMARY KEY (code, user_id)
+            );
+
+            CREATE TABLE IF NOT EXISTS user_extras (
+                user_id INTEGER PRIMARY KEY,
+                owned_skins TEXT DEFAULT '["classic"]',
+                active_skin TEXT DEFAULT 'classic',
+                last_wheel_date TEXT DEFAULT '',
+                wheel_spins_today INTEGER DEFAULT 0,
+                quests_claimed TEXT DEFAULT '{}'
+            );
             """
+        )
+        await db.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS clans (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT UNIQUE NOT NULL,
+                tag TEXT DEFAULT '🕷',
+                owner_id INTEGER NOT NULL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS clan_members (
+                user_id INTEGER PRIMARY KEY,
+                clan_id INTEGER NOT NULL,
+                joined_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS user_gifts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                to_user_id INTEGER NOT NULL,
+                from_name TEXT NOT NULL,
+                gift_icon TEXT NOT NULL,
+                gift_name TEXT NOT NULL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS chat_messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                author_name TEXT NOT NULL,
+                is_pro INTEGER DEFAULT 0,
+                text TEXT NOT NULL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS pro_subs (
+                user_id INTEGER PRIMARY KEY,
+                expires_at TEXT NOT NULL,
+                last_pro_claim TEXT DEFAULT ''
+            );
+
+            CREATE TABLE IF NOT EXISTS score_bank (
+                user_id INTEGER PRIMARY KEY,
+                pending_points INTEGER DEFAULT 0
+            );
+            """
+        )
+        await db.execute(
+            "INSERT OR IGNORE INTO promocodes (code, reward, max_uses) VALUES ('PAUK2027', 300, 1000)"
         )
         await db.commit()
 
@@ -241,7 +313,7 @@ GROUP_QUIZ_QUESTIONS = [
 
 def get_webapp_keyboard(start_param: str = "") -> InlineKeyboardMarkup:
     sep0 = "&" if "?" in WEBAPP_URL else "?"
-    url = f"{WEBAPP_URL}{sep0}v=3"
+    url = f"{WEBAPP_URL}{sep0}v=5"
     if start_param:
         url = f"{url}&startapp={start_param}"
     return InlineKeyboardMarkup(
@@ -1005,7 +1077,6 @@ async def api_score_submit(request: web.Request) -> web.Response:
     game_id = str(data.get("game_id", "unknown"))
     section = int(data.get("section", 2))
     score = max(0, int(data.get("score", 0)))
-    coins_earned = min(150, max(5, score // 5 + 5))
 
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
@@ -1018,13 +1089,27 @@ async def api_score_submit(request: web.Request) -> web.Response:
             """,
             (uid, game_id, section, score),
         )
+        row = await (await db.execute("SELECT pending_points FROM score_bank WHERE user_id = ?", (uid,))).fetchone()
+        prev_pts = row[0] if row else 0
+        total_pts = prev_pts + score
+        coins_earned = total_pts // 1000
+        rem_pts = total_pts % 1000
+        await db.execute(
+            "INSERT INTO score_bank (user_id, pending_points) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET pending_points = ?",
+            (uid, rem_pts, rem_pts),
+        )
         await db.execute(
             "UPDATE users SET coins = coins + ?, xp = xp + ?, games_played = games_played + 1 WHERE user_id = ?",
-            (coins_earned, min(100, score // 2 + 10), uid),
+            (coins_earned, min(100, score // 10 + 5), uid),
         )
         await db.commit()
         coins = (await (await db.execute("SELECT coins FROM users WHERE user_id = ?", (uid,))).fetchone())[0]
-    return web.json_response({"ok": True, "coins_earned": coins_earned, "coins": coins})
+    return web.json_response({
+        "ok": True,
+        "coins_earned": coins_earned,
+        "pending_points": rem_pts,
+        "coins": coins,
+    })
 
 
 async def api_leaderboard(request: web.Request) -> web.Response:
@@ -1384,6 +1469,441 @@ async def api_quiztree_guess(request: web.Request) -> web.Response:
     )
 
 
+
+
+# ---------------- V2 MEGA FEATURES: WHEEL, PROMOCODES, SKINS, QUESTS ----------------
+TREE_SKINS = {
+    "classic": {"name": "🌲 Klassik Yashil", "cost": 0},
+    "ice": {"name": "❄️ Muzli Oq", "cost": 250},
+    "pauk": {"name": "🕷 PAUK Neon", "cost": 400},
+    "gold": {"name": "👑 Oltin Qirollik", "cost": 600},
+}
+
+WHEEL_PRIZES = [
+    {"label": "50 🪙", "coins": 50},
+    {"label": "100 🪙", "coins": 100},
+    {"label": "200 🪙", "coins": 200},
+    {"label": "75 🪙", "coins": 75},
+    {"label": "350 🪙", "coins": 350},
+    {"label": "150 🪙", "coins": 150},
+    {"label": "500 🪙", "coins": 500},
+    {"label": "1000 🪙 JACKPOT", "coins": 1000},
+]
+
+
+async def get_user_extras(db, uid: int) -> Dict[str, Any]:
+    db.row_factory = aiosqlite.Row
+    row = await (await db.execute("SELECT * FROM user_extras WHERE user_id = ?", (uid,))).fetchone()
+    if not row:
+        await db.execute("INSERT OR IGNORE INTO user_extras (user_id) VALUES (?)", (uid,))
+        await db.commit()
+        row = await (await db.execute("SELECT * FROM user_extras WHERE user_id = ?", (uid,))).fetchone()
+    d = dict(row)
+    d["owned_skins"] = json.loads(d.get("owned_skins") or '["classic"]')
+    d["quests_claimed"] = json.loads(d.get("quests_claimed") or "{}")
+    return d
+
+
+async def api_extras_get(request: web.Request) -> web.Response:
+    uid = int(request.query.get("user_id", "0") or 0)
+    today = datetime.now(TZ_UZ).strftime("%Y-%m-%d")
+    async with aiosqlite.connect(DB_PATH) as db:
+        ext = await get_user_extras(db, uid)
+        u_row = await (await db.execute("SELECT * FROM users WHERE user_id = ?", (uid,))).fetchone()
+        orn_cnt = (await (await db.execute("SELECT COUNT(*) FROM ornaments WHERE user_id = ?", (uid,))).fetchone())[0]
+        let_cnt = (await (await db.execute("SELECT COUNT(*) FROM secret_letters WHERE from_user_id = ?", (uid,))).fetchone())[0]
+        u = dict(u_row) if u_row else {"coins": 0, "games_played": 0, "referrals_count": 0}
+        free_spin = ext["last_wheel_date"] != today
+        claimed_today = ext["quests_claimed"].get(today, [])
+        quests = [
+            {"id": "q_games", "title": "🎮 3 ta o'yin o'yna", "reward": 120, "done": u["games_played"] >= 3, "claimed": "q_games" in claimed_today},
+            {"id": "q_orn", "title": "🎄 3D Archaga o'yinchoq os", "reward": 80, "done": orn_cnt >= 1, "claimed": "q_orn" in claimed_today},
+            {"id": "q_wheel", "title": "🎡 Omad g'ildiragini aylantir", "reward": 60, "done": not free_spin, "claimed": "q_wheel" in claimed_today},
+            {"id": "q_letter", "title": "✉️ Do'stga yashirin xat yubor", "reward": 100, "done": let_cnt >= 1, "claimed": "q_letter" in claimed_today},
+        ]
+        badges = [
+            {"icon": "🌱", "name": "Yangi a'zo", "unlocked": True},
+            {"icon": "🎮", "name": "Geymer (5+ o'yin)", "unlocked": u["games_played"] >= 5},
+            {"icon": "🎄", "name": "Dizayner (3+ bezak)", "unlocked": orn_cnt >= 3},
+            {"icon": "💎", "name": "Boyvachcha (1000+ 🪙)", "unlocked": u["coins"] >= 1000},
+            {"icon": "🤝", "name": "Lider (3+ do'st)", "unlocked": (u.get("referrals_count") or 0) >= 3},
+        ]
+    return web.json_response({
+        "ok": True,
+        "owned_skins": ext["owned_skins"],
+        "active_skin": ext["active_skin"],
+        "free_spin": free_spin,
+        "quests": quests,
+        "badges": badges,
+    })
+
+
+async def api_wheel_spin(request: web.Request) -> web.Response:
+    data = await request.json()
+    uid = int(data.get("user_id", 0))
+    today = datetime.now(TZ_UZ).strftime("%Y-%m-%d")
+    async with aiosqlite.connect(DB_PATH) as db:
+        ext = await get_user_extras(db, uid)
+        is_free = ext["last_wheel_date"] != today
+        cost = 0 if is_free else 100
+        u_coins = (await (await db.execute("SELECT coins FROM users WHERE user_id = ?", (uid,))).fetchone())[0]
+        if u_coins < cost:
+            return web.json_response({"ok": False, "error": "Qo'shimcha aylantirish uchun 100 tanga kerak!"}, status=400)
+        weights = [24, 22, 16, 16, 10, 7, 4, 1]
+        idx = random.choices(range(len(WHEEL_PRIZES)), weights=weights, k=1)[0]
+        prize = WHEEL_PRIZES[idx]
+        new_coins = u_coins - cost + prize["coins"]
+        await db.execute("UPDATE users SET coins = ?, xp = xp + 20 WHERE user_id = ?", (new_coins, uid))
+        await db.execute(
+            "UPDATE user_extras SET last_wheel_date = ?, wheel_spins_today = wheel_spins_today + 1 WHERE user_id = ?",
+            (today, uid),
+        )
+        await db.commit()
+    return web.json_response({"ok": True, "index": idx, "prize": prize, "coins": new_coins, "was_free": is_free})
+
+
+async def api_tree_skin(request: web.Request) -> web.Response:
+    data = await request.json()
+    uid = int(data.get("user_id", 0))
+    skin = str(data.get("skin", "classic"))
+    if skin not in TREE_SKINS:
+        return web.json_response({"ok": False, "error": "Skin topilmadi"}, status=400)
+    async with aiosqlite.connect(DB_PATH) as db:
+        ext = await get_user_extras(db, uid)
+        owned = ext["owned_skins"]
+        u_coins = (await (await db.execute("SELECT coins FROM users WHERE user_id = ?", (uid,))).fetchone())[0]
+        if skin not in owned:
+            cost = TREE_SKINS[skin]["cost"]
+            if u_coins < cost:
+                return web.json_response({"ok": False, "error": f"Bu skin uchun {cost} tanga kerak!"}, status=400)
+            u_coins -= cost
+            owned.append(skin)
+            await db.execute("UPDATE users SET coins = ? WHERE user_id = ?", (u_coins, uid))
+        await db.execute(
+            "UPDATE user_extras SET owned_skins = ?, active_skin = ? WHERE user_id = ?",
+            (json.dumps(owned), skin, uid),
+        )
+        await db.commit()
+    return web.json_response({"ok": True, "active_skin": skin, "owned_skins": owned, "coins": u_coins})
+
+
+async def api_promo_redeem(request: web.Request) -> web.Response:
+    data = await request.json()
+    uid = int(data.get("user_id", 0))
+    code = str(data.get("code", "")).strip().upper()
+    if not code:
+        return web.json_response({"ok": False, "error": "Promokodni kiriting!"}, status=400)
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        row = await (await db.execute("SELECT * FROM promocodes WHERE code = ?", (code,))).fetchone()
+        if not row:
+            return web.json_response({"ok": False, "error": "Bunday promokod topilmadi!"}, status=404)
+        if row["used_count"] >= row["max_uses"]:
+            return web.json_response({"ok": False, "error": "Bu promokod limiti tugagan!"}, status=400)
+        used = await (await db.execute("SELECT 1 FROM promo_uses WHERE code = ? AND user_id = ?", (code, uid))).fetchone()
+        if used:
+            return web.json_response({"ok": False, "error": "Siz bu promokoddan avval foydalangansiz!"}, status=400)
+        await db.execute("INSERT INTO promo_uses (code, user_id) VALUES (?, ?)", (code, uid))
+        await db.execute("UPDATE promocodes SET used_count = used_count + 1 WHERE code = ?", (code,))
+        await db.execute("UPDATE users SET coins = coins + ? WHERE user_id = ?", (row["reward"], uid))
+        await db.commit()
+        coins = (await (await db.execute("SELECT coins FROM users WHERE user_id = ?", (uid,))).fetchone())[0]
+    return web.json_response({"ok": True, "reward": row["reward"], "coins": coins})
+
+
+async def api_admin_promo_create(request: web.Request) -> web.Response:
+    data = await request.json()
+    admin_id = int(data.get("admin_id", 0))
+    if admin_id not in ADMIN_IDS:
+        return web.json_response({"ok": False, "error": "Ruxsat yo'q"}, status=403)
+    code = str(data.get("code", "")).strip().upper()
+    reward = max(10, int(data.get("reward", 100)))
+    max_uses = max(1, int(data.get("max_uses", 50)))
+    if not code:
+        return web.json_response({"ok": False, "error": "Kod yozing!"}, status=400)
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "INSERT OR REPLACE INTO promocodes (code, reward, max_uses, used_count) VALUES (?, ?, ?, 0)",
+            (code, reward, max_uses),
+        )
+        await db.commit()
+    return web.json_response({"ok": True, "code": code, "reward": reward})
+
+
+async def api_quests_claim(request: web.Request) -> web.Response:
+    data = await request.json()
+    uid = int(data.get("user_id", 0))
+    qid = str(data.get("quest_id", ""))
+    rewards = {"q_games": 120, "q_orn": 80, "q_wheel": 60, "q_letter": 100}
+    if qid not in rewards:
+        return web.json_response({"ok": False, "error": "Topshiriq topilmadi"}, status=400)
+    today = datetime.now(TZ_UZ).strftime("%Y-%m-%d")
+    async with aiosqlite.connect(DB_PATH) as db:
+        ext = await get_user_extras(db, uid)
+        claimed = ext["quests_claimed"].get(today, [])
+        if qid in claimed:
+            return web.json_response({"ok": False, "error": "Allaqachon olingan!"}, status=400)
+        claimed.append(qid)
+        ext["quests_claimed"][today] = claimed
+        await db.execute("UPDATE user_extras SET quests_claimed = ? WHERE user_id = ?", (json.dumps(ext["quests_claimed"]), uid))
+        await db.execute("UPDATE users SET coins = coins + ?, xp = xp + 25 WHERE user_id = ?", (rewards[qid], uid))
+        await db.commit()
+        coins = (await (await db.execute("SELECT coins FROM users WHERE user_id = ?", (uid,))).fetchone())[0]
+    return web.json_response({"ok": True, "reward": rewards[qid], "coins": coins})
+
+
+
+
+# ---------------- V3.0: PRO OBUNA, CLANS, GIFTS/TRANSFER, CASES, LIVE CHAT ----------------
+GLOBAL_CHAT_SOCKETS: Set[web.WebSocketResponse] = set()
+
+GIFT_CATALOG = {
+    "cake": {"icon": "🎂", "name": "Yangi yil Torti", "cost": 50},
+    "bear": {"icon": "🧸", "name": "Yumshoq Ayiqcha", "cost": 80},
+    "pauk": {"icon": "🕷", "name": "PAUK Nişoni", "cost": 150},
+    "crown": {"icon": "👑", "name": "Oltin Toj", "cost": 300},
+}
+
+CASES_CATALOG = {
+    "basic": {"name": "📦 Oddiy Sandiq", "cost": 100, "rewards": [40, 75, 110, 150, 220]},
+    "gold": {"name": "🏆 Oltin Sandiq", "cost": 300, "rewards": [120, 220, 320, 480, 700]},
+    "pauk_vip": {"name": "🕷 PAUK VIP Sandiq", "cost": 600, "rewards": [250, 450, 650, 1000, 1800]},
+}
+
+
+async def is_user_pro(db, uid: int) -> Dict[str, Any]:
+    db.row_factory = aiosqlite.Row
+    row = await (await db.execute("SELECT * FROM pro_subs WHERE user_id = ?", (uid,))).fetchone()
+    if not row:
+        return {"is_pro": False, "expires_at": "", "can_claim_pro": False}
+    today = datetime.now(TZ_UZ).strftime("%Y-%m-%d")
+    active = row["expires_at"] >= today
+    return {
+        "is_pro": active,
+        "expires_at": row["expires_at"],
+        "can_claim_pro": active and (row["last_pro_claim"] != today),
+    }
+
+
+async def api_pro_status(request: web.Request) -> web.Response:
+    uid = int(request.query.get("user_id", "0") or 0)
+    async with aiosqlite.connect(DB_PATH) as db:
+        st = await is_user_pro(db, uid)
+        gifts = [
+            dict(r)
+            for r in await (
+                await db.execute("SELECT * FROM user_gifts WHERE to_user_id = ? ORDER BY id DESC LIMIT 30", (uid,))
+            ).fetchall()
+        ]
+        bank = await (await db.execute("SELECT pending_points FROM score_bank WHERE user_id = ?", (uid,))).fetchone()
+    return web.json_response({"ok": True, **st, "gifts": gifts, "pending_points": bank[0] if bank else 0})
+
+
+async def api_pro_buy(request: web.Request) -> web.Response:
+    data = await request.json()
+    uid = int(data.get("user_id", 0))
+    cost = 1500
+    expires = (datetime.now(TZ_UZ) + timedelta(days=30)).strftime("%Y-%m-%d")
+    async with aiosqlite.connect(DB_PATH) as db:
+        coins = (await (await db.execute("SELECT coins FROM users WHERE user_id = ?", (uid,))).fetchone())[0]
+        if coins < cost:
+            return web.json_response({"ok": False, "error": f"PRO obuna uchun {cost} tanga kerak (yoki admindan so‘rang)!"}, status=400)
+        await db.execute("UPDATE users SET coins = coins - ? WHERE user_id = ?", (cost, uid))
+        await db.execute(
+            "INSERT INTO pro_subs (user_id, expires_at, last_pro_claim) VALUES (?, ?, '') ON CONFLICT(user_id) DO UPDATE SET expires_at = ?",
+            (uid, expires, expires),
+        )
+        await db.commit()
+    return web.json_response({"ok": True, "expires_at": expires, "coins": coins - cost})
+
+
+async def api_pro_claim(request: web.Request) -> web.Response:
+    data = await request.json()
+    uid = int(data.get("user_id", 0))
+    today = datetime.now(TZ_UZ).strftime("%Y-%m-%d")
+    async with aiosqlite.connect(DB_PATH) as db:
+        st = await is_user_pro(db, uid)
+        if not st["is_pro"]:
+            return web.json_response({"ok": False, "error": "Sizda faol PRO obuna yo‘q!"}, status=403)
+        if not st["can_claim_pro"]:
+            return web.json_response({"ok": False, "error": "Bugungi 100 PRO tangani allaqachon oldingiz!"}, status=400)
+        await db.execute("UPDATE pro_subs SET last_pro_claim = ? WHERE user_id = ?", (today, uid))
+        await db.execute("UPDATE users SET coins = coins + 100 WHERE user_id = ?", (uid,))
+        await db.commit()
+        coins = (await (await db.execute("SELECT coins FROM users WHERE user_id = ?", (uid,))).fetchone())[0]
+    return web.json_response({"ok": True, "reward": 100, "coins": coins})
+
+
+async def api_admin_grant_pro(request: web.Request) -> web.Response:
+    data = await request.json()
+    admin_id = int(data.get("admin_id", 0))
+    if admin_id not in ADMIN_IDS:
+        return web.json_response({"ok": False, "error": "Ruxsat yo‘q"}, status=403)
+    target_id = int(data.get("target_id", 0))
+    days = max(1, int(data.get("days", 30)))
+    expires = (datetime.now(TZ_UZ) + timedelta(days=days)).strftime("%Y-%m-%d")
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "INSERT INTO pro_subs (user_id, expires_at, last_pro_claim) VALUES (?, ?, '') ON CONFLICT(user_id) DO UPDATE SET expires_at = ?",
+            (target_id, expires, expires),
+        )
+        await db.commit()
+    return web.json_response({"ok": True, "expires_at": expires})
+
+
+# ---------------- CLANS ----------------
+async def api_clans_list(request: web.Request) -> web.Response:
+    uid = int(request.query.get("user_id", "0") or 0)
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            """
+            SELECT c.id, c.name, c.tag, COUNT(cm.user_id) AS members, COALESCE(SUM(u.coins), 0) AS total_coins
+            FROM clans c
+            LEFT JOIN clan_members cm ON c.id = cm.clan_id
+            LEFT JOIN users u ON cm.user_id = u.user_id
+            GROUP BY c.id
+            ORDER BY total_coins DESC
+            LIMIT 25
+            """
+        )
+        clans = [dict(r) for r in await cur.fetchall()]
+        my = await (await db.execute("SELECT clan_id FROM clan_members WHERE user_id = ?", (uid,))).fetchone()
+    return web.json_response({"ok": True, "clans": clans, "my_clan_id": my["clan_id"] if my else 0})
+
+
+async def api_clans_create(request: web.Request) -> web.Response:
+    data = await request.json()
+    uid = int(data.get("user_id", 0))
+    name = str(data.get("name", "")).strip()[:28]
+    tag = str(data.get("tag", "🕷")).strip()[:4] or "🕷"
+    if len(name) < 2:
+        return web.json_response({"ok": False, "error": "Klan nomini yozing!"}, status=400)
+    async with aiosqlite.connect(DB_PATH) as db:
+        try:
+            cur = await db.execute("INSERT INTO clans (name, tag, owner_id) VALUES (?, ?, ?)", (name, tag, uid))
+            cid = cur.lastrowid
+            await db.execute("INSERT OR REPLACE INTO clan_members (user_id, clan_id) VALUES (?, ?)", (uid, cid))
+            await db.commit()
+        except Exception:
+            return web.json_response({"ok": False, "error": "Bu nomdagi klan allaqachon bor!"}, status=400)
+    return web.json_response({"ok": True, "clan_id": cid})
+
+
+async def api_clans_join(request: web.Request) -> web.Response:
+    data = await request.json()
+    uid = int(data.get("user_id", 0))
+    cid = int(data.get("clan_id", 0))
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("INSERT OR REPLACE INTO clan_members (user_id, clan_id) VALUES (?, ?)", (uid, cid))
+        await db.commit()
+    return web.json_response({"ok": True})
+
+
+# ---------------- P2P TRANSFER & GIFTS ----------------
+async def api_transfer_coins(request: web.Request) -> web.Response:
+    data = await request.json()
+    from_uid = int(data.get("from_user_id", 0))
+    to_uid = int(data.get("to_user_id", 0))
+    amount = int(data.get("amount", 0))
+    if not to_uid or to_uid == from_uid or amount < 10:
+        return web.json_response({"ok": False, "error": "Kamida 10 tanga va to‘g‘ri ID kiriting!"}, status=400)
+    async with aiosqlite.connect(DB_PATH) as db:
+        bal = (await (await db.execute("SELECT coins FROM users WHERE user_id = ?", (from_uid,))).fetchone())[0]
+        if bal < amount:
+            return web.json_response({"ok": False, "error": "Tangangiz yetarli emas!"}, status=400)
+        target = await (await db.execute("SELECT 1 FROM users WHERE user_id = ?", (to_uid,))).fetchone()
+        if not target:
+            return web.json_response({"ok": False, "error": "Bu ID dagi foydalanuvchi botga kirmagan!"}, status=404)
+        await db.execute("UPDATE users SET coins = coins - ? WHERE user_id = ?", (amount, from_uid))
+        await db.execute("UPDATE users SET coins = coins + ? WHERE user_id = ?", (amount, to_uid))
+        await db.commit()
+    return web.json_response({"ok": True, "coins": bal - amount})
+
+
+async def api_send_gift(request: web.Request) -> web.Response:
+    data = await request.json()
+    from_uid = int(data.get("from_user_id", 0))
+    from_name = str(data.get("from_name", "Do'st"))[:40]
+    to_uid = int(data.get("to_user_id", 0))
+    gift_id = str(data.get("gift_id", "cake"))
+    gift = GIFT_CATALOG.get(gift_id)
+    if not gift or not to_uid:
+        return web.json_response({"ok": False, "error": "Sovg‘a va do‘stingiz ID sini tanlang!"}, status=400)
+    async with aiosqlite.connect(DB_PATH) as db:
+        bal = (await (await db.execute("SELECT coins FROM users WHERE user_id = ?", (from_uid,))).fetchone())[0]
+        if bal < gift["cost"]:
+            return web.json_response({"ok": False, "error": f"Bu sovg‘a uchun {gift['cost']} tanga kerak!"}, status=400)
+        await db.execute("UPDATE users SET coins = coins - ? WHERE user_id = ?", (gift["cost"], from_uid))
+        await db.execute(
+            "INSERT INTO user_gifts (to_user_id, from_name, gift_icon, gift_name) VALUES (?, ?, ?, ?)",
+            (to_uid, from_name, gift["icon"], gift["name"]),
+        )
+        await db.commit()
+    return web.json_response({"ok": True, "coins": bal - gift["cost"]})
+
+
+# ---------------- MYSTERY CASES ----------------
+async def api_open_case(request: web.Request) -> web.Response:
+    data = await request.json()
+    uid = int(data.get("user_id", 0))
+    cid = str(data.get("case_id", "basic"))
+    case = CASES_CATALOG.get(cid)
+    if not case:
+        return web.json_response({"ok": False, "error": "Sandiq topilmadi"}, status=400)
+    async with aiosqlite.connect(DB_PATH) as db:
+        bal = (await (await db.execute("SELECT coins FROM users WHERE user_id = ?", (uid,))).fetchone())[0]
+        if bal < case["cost"]:
+            return web.json_response({"ok": False, "error": f"Sandiq ochish uchun {case['cost']} tanga kerak!"}, status=400)
+        won = random.choices(case["rewards"], weights=[35, 30, 20, 11, 4], k=1)[0]
+        new_bal = bal - case["cost"] + won
+        await db.execute("UPDATE users SET coins = ?, xp = xp + 30 WHERE user_id = ?", (new_bal, uid))
+        await db.commit()
+    return web.json_response({"ok": True, "won": won, "coins": new_bal, "case_name": case["name"]})
+
+
+# ---------------- GLOBAL LIVE CHAT ----------------
+async def api_chat_history(request: web.Request) -> web.Response:
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute("SELECT * FROM chat_messages ORDER BY id DESC LIMIT 40")
+        msgs = [dict(r) for r in reversed(await cur.fetchall())]
+    return web.json_response({"ok": True, "messages": msgs})
+
+
+async def ws_global_chat(request: web.Request) -> web.WebSocketResponse:
+    ws = web.WebSocketResponse(heartbeat=25)
+    await ws.prepare(request)
+    GLOBAL_CHAT_SOCKETS.add(ws)
+    try:
+        async for msg in ws:
+            if msg.type == WSMsgType.TEXT:
+                data = json.loads(msg.data)
+                uid = int(data.get("user_id", 0))
+                author = str(data.get("author_name", "Mehmon"))[:40]
+                text = str(data.get("text", "")).strip()[:280]
+                if not text:
+                    continue
+                async with aiosqlite.connect(DB_PATH) as db:
+                    pro = (await is_user_pro(db, uid))["is_pro"]
+                    cur = await db.execute(
+                        "INSERT INTO chat_messages (user_id, author_name, is_pro, text) VALUES (?, ?, ?, ?)",
+                        (uid, author, 1 if pro else 0, text),
+                    )
+                    mid = cur.lastrowid
+                    await db.commit()
+                out = {"id": mid, "user_id": uid, "author_name": author, "is_pro": 1 if pro else 0, "text": text}
+                for s in list(GLOBAL_CHAT_SOCKETS):
+                    if not s.closed:
+                        try:
+                            await s.send_json(out)
+                        except Exception:
+                            pass
+    finally:
+        GLOBAL_CHAT_SOCKETS.discard(ws)
+    return ws
+
+
 # ---------------- STATIC SERVING ----------------
 async def serve_index(request: web.Request) -> web.FileResponse:
     return web.FileResponse(
@@ -1429,6 +1949,24 @@ def create_web_app(bot: Optional[Bot]) -> web.Application:
     app.router.add_get("/api/admin/stats", api_admin_stats)
     app.router.add_post("/api/admin/coins", api_admin_coins)
     app.router.add_post("/api/admin/broadcast", api_admin_broadcast)
+    app.router.add_get("/api/extras", api_extras_get)
+    app.router.add_post("/api/wheel/spin", api_wheel_spin)
+    app.router.add_post("/api/tree/skin", api_tree_skin)
+    app.router.add_post("/api/promo/redeem", api_promo_redeem)
+    app.router.add_post("/api/admin/promo/create", api_admin_promo_create)
+    app.router.add_post("/api/quests/claim", api_quests_claim)
+    app.router.add_get("/api/pro/status", api_pro_status)
+    app.router.add_post("/api/pro/buy", api_pro_buy)
+    app.router.add_post("/api/pro/claim", api_pro_claim)
+    app.router.add_post("/api/admin/pro", api_admin_grant_pro)
+    app.router.add_get("/api/clans", api_clans_list)
+    app.router.add_post("/api/clans/create", api_clans_create)
+    app.router.add_post("/api/clans/join", api_clans_join)
+    app.router.add_post("/api/transfer", api_transfer_coins)
+    app.router.add_post("/api/gifts/send", api_send_gift)
+    app.router.add_post("/api/cases/open", api_open_case)
+    app.router.add_get("/api/chat/history", api_chat_history)
+    app.router.add_get("/ws/chat", ws_global_chat)
     app.router.add_delete("/api/admin/suggestions/{id}", api_admin_delete_suggestion)
     return app
 
