@@ -75,9 +75,10 @@ logger = logging.getLogger("pauk_archa")
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "YOUR_BOT_TOKEN_HERE")
 WEBAPP_URL = os.getenv("WEBAPP_URL", "https://your-app.onrender.com").rstrip("/")
+_raw_admins = os.getenv("ADMIN_IDS") or os.getenv("ADMIN_ID") or "123456789"
 ADMIN_IDS: Set[int] = {
     int(x.strip())
-    for x in os.getenv("ADMIN_IDS", "123456789").split(",")
+    for x in _raw_admins.replace(" ", ",").split(",")
     if x.strip().isdigit()
 }
 PORT = int(os.getenv("PORT", "8080"))
@@ -245,6 +246,17 @@ async def init_db() -> None:
                 user_id INTEGER PRIMARY KEY,
                 pending_points INTEGER DEFAULT 0
             );
+
+            CREATE TABLE IF NOT EXISTS banned_users (
+                user_id INTEGER PRIMARY KEY,
+                reason TEXT DEFAULT 'Admin tomonidan bloklangan',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS extra_admins (
+                user_id INTEGER PRIMARY KEY,
+                added_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
             """
         )
         await db.execute(
@@ -313,7 +325,7 @@ GROUP_QUIZ_QUESTIONS = [
 
 def get_webapp_keyboard(start_param: str = "") -> InlineKeyboardMarkup:
     sep0 = "&" if "?" in WEBAPP_URL else "?"
-    url = f"{WEBAPP_URL}{sep0}v=5"
+    url = f"{WEBAPP_URL}{sep0}v=7"
     if start_param:
         url = f"{url}&startapp={start_param}"
     return InlineKeyboardMarkup(
@@ -371,7 +383,13 @@ async def cmd_start(message: Message) -> None:
 @router.message(Command("admin"))
 async def cmd_admin(message: Message) -> None:
     if not message.from_user or message.from_user.id not in ADMIN_IDS:
-        await message.answer("⛔ Bu buyruq faqat adminlar uchun.")
+        uid = message.from_user.id if message.from_user else 0
+        await message.answer(
+            f"⛔ Bu buyruq faqat adminlar uchun.\n\n"
+            f"🆔 Sizning Telegram ID: <code>{uid}</code>\n"
+            f"Admin bo'lish uchun shu raqamni Render → Environment → <b>ADMIN_IDS</b> ga kiriting!",
+            parse_mode=ParseMode.HTML,
+        )
         return
     async with aiosqlite.connect(DB_PATH) as db:
         u_cnt = (await (await db.execute("SELECT COUNT(*) FROM users")).fetchone())[0]
@@ -997,12 +1015,15 @@ async def api_init(request: web.Request) -> web.Response:
             "SELECT COUNT(*) AS c FROM secret_letters WHERE to_user_id = ? AND is_read = 0", (uid,)
         )
         unread_letters = (await unread_cur.fetchone())["c"]
+        is_adm = await is_admin_db(db, uid)
+        is_ban = bool(await (await db.execute("SELECT 1 FROM banned_users WHERE user_id = ?", (uid,))).fetchone())
 
     return web.json_response(
         {
             "ok": True,
             "user": user,
-            "is_admin": uid in ADMIN_IDS,
+            "is_admin": is_adm,
+            "is_banned": is_ban,
             "bot_username": BOT_USERNAME,
             "can_claim_daily": can_claim_daily,
             "daily_rewards": DAILY_REWARDS,
@@ -1023,11 +1044,13 @@ async def api_tree_add(request: web.Request) -> web.Response:
     label = str(data.get("label", ""))[:40]
 
     async with aiosqlite.connect(DB_PATH) as db:
+        adm = await is_admin_db(db, uid)
         cur = await db.execute("SELECT coins FROM users WHERE user_id = ?", (uid,))
         row = await cur.fetchone()
-        if not row or row[0] < cost:
+        if not adm and (not row or row[0] < cost):
             return web.json_response({"ok": False, "error": "Tanga yetarli emas!"}, status=400)
-        await db.execute("UPDATE users SET coins = coins - ?, xp = xp + 15 WHERE user_id = ?", (cost, uid))
+        if not adm:
+            await db.execute("UPDATE users SET coins = coins - ?, xp = xp + 15 WHERE user_id = ?", (cost, uid))
         await db.execute(
             "INSERT INTO ornaments (user_id, item_type, color, x, y, z, label) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (uid, item_type, color, x, y, z, label),
@@ -1189,11 +1212,13 @@ async def api_letters_reveal(request: web.Request) -> web.Response:
     lid = int(data.get("letter_id", 0))
     cost = 50
     async with aiosqlite.connect(DB_PATH) as db:
+        adm = await is_admin_db(db, uid)
         cur = await db.execute("SELECT coins FROM users WHERE user_id = ?", (uid,))
         row = await cur.fetchone()
-        if not row or row[0] < cost:
+        if not adm and (not row or row[0] < cost):
             return web.json_response({"ok": False, "error": "Muallifni ochish uchun 50 tanga kerak!"}, status=400)
-        await db.execute("UPDATE users SET coins = coins - ? WHERE user_id = ?", (cost, uid))
+        if not adm:
+            await db.execute("UPDATE users SET coins = coins - ? WHERE user_id = ?", (cost, uid))
         await db.execute("UPDATE secret_letters SET revealed = 1 WHERE id = ? AND to_user_id = ?", (lid, uid))
         await db.commit()
         sender = (await (await db.execute("SELECT from_name FROM secret_letters WHERE id = ?", (lid,))).fetchone())[0]
@@ -1544,10 +1569,11 @@ async def api_wheel_spin(request: web.Request) -> web.Response:
     today = datetime.now(TZ_UZ).strftime("%Y-%m-%d")
     async with aiosqlite.connect(DB_PATH) as db:
         ext = await get_user_extras(db, uid)
-        is_free = ext["last_wheel_date"] != today
+        adm = await is_admin_db(db, uid)
+        is_free = adm or (ext["last_wheel_date"] != today)
         cost = 0 if is_free else 100
         u_coins = (await (await db.execute("SELECT coins FROM users WHERE user_id = ?", (uid,))).fetchone())[0]
-        if u_coins < cost:
+        if not adm and u_coins < cost:
             return web.json_response({"ok": False, "error": "Qo'shimcha aylantirish uchun 100 tanga kerak!"}, status=400)
         weights = [24, 22, 16, 16, 10, 7, 4, 1]
         idx = random.choices(range(len(WHEEL_PRIZES)), weights=weights, k=1)[0]
@@ -1572,13 +1598,15 @@ async def api_tree_skin(request: web.Request) -> web.Response:
         ext = await get_user_extras(db, uid)
         owned = ext["owned_skins"]
         u_coins = (await (await db.execute("SELECT coins FROM users WHERE user_id = ?", (uid,))).fetchone())[0]
+        adm = await is_admin_db(db, uid)
         if skin not in owned:
-            cost = TREE_SKINS[skin]["cost"]
-            if u_coins < cost:
+            cost = 0 if adm else TREE_SKINS[skin]["cost"]
+            if not adm and u_coins < cost:
                 return web.json_response({"ok": False, "error": f"Bu skin uchun {cost} tanga kerak!"}, status=400)
-            u_coins -= cost
+            if not adm:
+                u_coins -= cost
+                await db.execute("UPDATE users SET coins = ? WHERE user_id = ?", (u_coins, uid))
             owned.append(skin)
-            await db.execute("UPDATE users SET coins = ? WHERE user_id = ?", (u_coins, uid))
         await db.execute(
             "UPDATE user_extras SET owned_skins = ?, active_skin = ? WHERE user_id = ?",
             (json.dumps(owned), skin, uid),
@@ -1705,10 +1733,12 @@ async def api_pro_buy(request: web.Request) -> web.Response:
     cost = 1500
     expires = (datetime.now(TZ_UZ) + timedelta(days=30)).strftime("%Y-%m-%d")
     async with aiosqlite.connect(DB_PATH) as db:
+        adm = await is_admin_db(db, uid)
         coins = (await (await db.execute("SELECT coins FROM users WHERE user_id = ?", (uid,))).fetchone())[0]
-        if coins < cost:
+        if not adm and coins < cost:
             return web.json_response({"ok": False, "error": f"PRO obuna uchun {cost} tanga kerak (yoki admindan so‘rang)!"}, status=400)
-        await db.execute("UPDATE users SET coins = coins - ? WHERE user_id = ?", (cost, uid))
+        if not adm:
+            await db.execute("UPDATE users SET coins = coins - ? WHERE user_id = ?", (cost, uid))
         await db.execute(
             "INSERT INTO pro_subs (user_id, expires_at, last_pro_claim) VALUES (?, ?, '') ON CONFLICT(user_id) DO UPDATE SET expires_at = ?",
             (uid, expires, expires),
@@ -1809,13 +1839,15 @@ async def api_transfer_coins(request: web.Request) -> web.Response:
     if not to_uid or to_uid == from_uid or amount < 10:
         return web.json_response({"ok": False, "error": "Kamida 10 tanga va to‘g‘ri ID kiriting!"}, status=400)
     async with aiosqlite.connect(DB_PATH) as db:
+        adm = await is_admin_db(db, from_uid)
         bal = (await (await db.execute("SELECT coins FROM users WHERE user_id = ?", (from_uid,))).fetchone())[0]
-        if bal < amount:
+        if not adm and bal < amount:
             return web.json_response({"ok": False, "error": "Tangangiz yetarli emas!"}, status=400)
         target = await (await db.execute("SELECT 1 FROM users WHERE user_id = ?", (to_uid,))).fetchone()
         if not target:
             return web.json_response({"ok": False, "error": "Bu ID dagi foydalanuvchi botga kirmagan!"}, status=404)
-        await db.execute("UPDATE users SET coins = coins - ? WHERE user_id = ?", (amount, from_uid))
+        if not adm:
+            await db.execute("UPDATE users SET coins = coins - ? WHERE user_id = ?", (amount, from_uid))
         await db.execute("UPDATE users SET coins = coins + ? WHERE user_id = ?", (amount, to_uid))
         await db.commit()
     return web.json_response({"ok": True, "coins": bal - amount})
@@ -1831,10 +1863,12 @@ async def api_send_gift(request: web.Request) -> web.Response:
     if not gift or not to_uid:
         return web.json_response({"ok": False, "error": "Sovg‘a va do‘stingiz ID sini tanlang!"}, status=400)
     async with aiosqlite.connect(DB_PATH) as db:
+        adm = await is_admin_db(db, from_uid)
         bal = (await (await db.execute("SELECT coins FROM users WHERE user_id = ?", (from_uid,))).fetchone())[0]
-        if bal < gift["cost"]:
+        if not adm and bal < gift["cost"]:
             return web.json_response({"ok": False, "error": f"Bu sovg‘a uchun {gift['cost']} tanga kerak!"}, status=400)
-        await db.execute("UPDATE users SET coins = coins - ? WHERE user_id = ?", (gift["cost"], from_uid))
+        if not adm:
+            await db.execute("UPDATE users SET coins = coins - ? WHERE user_id = ?", (gift["cost"], from_uid))
         await db.execute(
             "INSERT INTO user_gifts (to_user_id, from_name, gift_icon, gift_name) VALUES (?, ?, ?, ?)",
             (to_uid, from_name, gift["icon"], gift["name"]),
@@ -1852,11 +1886,12 @@ async def api_open_case(request: web.Request) -> web.Response:
     if not case:
         return web.json_response({"ok": False, "error": "Sandiq topilmadi"}, status=400)
     async with aiosqlite.connect(DB_PATH) as db:
+        adm = await is_admin_db(db, uid)
         bal = (await (await db.execute("SELECT coins FROM users WHERE user_id = ?", (uid,))).fetchone())[0]
-        if bal < case["cost"]:
+        if not adm and bal < case["cost"]:
             return web.json_response({"ok": False, "error": f"Sandiq ochish uchun {case['cost']} tanga kerak!"}, status=400)
         won = random.choices(case["rewards"], weights=[35, 30, 20, 11, 4], k=1)[0]
-        new_bal = bal - case["cost"] + won
+        new_bal = bal if adm else (bal - case["cost"] + won)
         await db.execute("UPDATE users SET coins = ?, xp = xp + 30 WHERE user_id = ?", (new_bal, uid))
         await db.commit()
     return web.json_response({"ok": True, "won": won, "coins": new_bal, "case_name": case["name"]})
@@ -1885,6 +1920,8 @@ async def ws_global_chat(request: web.Request) -> web.WebSocketResponse:
                 if not text:
                     continue
                 async with aiosqlite.connect(DB_PATH) as db:
+                    if await (await db.execute("SELECT 1 FROM banned_users WHERE user_id = ?", (uid,))).fetchone():
+                        continue
                     pro = (await is_user_pro(db, uid))["is_pro"]
                     cur = await db.execute(
                         "INSERT INTO chat_messages (user_id, author_name, is_pro, text) VALUES (?, ?, ?, ?)",
@@ -1902,6 +1939,61 @@ async def ws_global_chat(request: web.Request) -> web.WebSocketResponse:
     finally:
         GLOBAL_CHAT_SOCKETS.discard(ws)
     return ws
+
+
+
+
+# ---------------- EXTRA ADMIN POWERS: BAN/UNBAN, CLEAR CHAT, ADD ADMIN ----------------
+async def is_admin_db(db, uid: int) -> bool:
+    if uid in ADMIN_IDS:
+        return True
+    row = await (await db.execute("SELECT 1 FROM extra_admins WHERE user_id = ?", (uid,))).fetchone()
+    return bool(row)
+
+
+async def api_admin_ban(request: web.Request) -> web.Response:
+    data = await request.json()
+    admin_id = int(data.get("admin_id", 0))
+    target_id = int(data.get("target_id", 0))
+    action = str(data.get("action", "ban"))  # ban | unban
+    async with aiosqlite.connect(DB_PATH) as db:
+        if not await is_admin_db(db, admin_id):
+            return web.json_response({"ok": False, "error": "Ruxsat yo'q"}, status=403)
+        if target_id in ADMIN_IDS:
+            return web.json_response({"ok": False, "error": "Asosiy adminni bloklab bo'lmaydi!"}, status=400)
+        if action == "unban":
+            await db.execute("DELETE FROM banned_users WHERE user_id = ?", (target_id,))
+        else:
+            await db.execute("INSERT OR REPLACE INTO banned_users (user_id) VALUES (?)", (target_id,))
+        await db.commit()
+    return web.json_response({"ok": True, "action": action, "target_id": target_id})
+
+
+async def api_admin_clear_chat(request: web.Request) -> web.Response:
+    data = await request.json()
+    admin_id = int(data.get("admin_id", 0))
+    async with aiosqlite.connect(DB_PATH) as db:
+        if not await is_admin_db(db, admin_id):
+            return web.json_response({"ok": False, "error": "Ruxsat yo'q"}, status=403)
+        await db.execute("DELETE FROM chat_messages")
+        await db.commit()
+    return web.json_response({"ok": True})
+
+
+async def api_admin_manage_admins(request: web.Request) -> web.Response:
+    data = await request.json()
+    admin_id = int(data.get("admin_id", 0))
+    target_id = int(data.get("target_id", 0))
+    action = str(data.get("action", "add"))  # add | remove
+    if admin_id not in ADMIN_IDS:
+        return web.json_response({"ok": False, "error": "Faqat asosiy admin yangi admin qo'sha oladi!"}, status=403)
+    async with aiosqlite.connect(DB_PATH) as db:
+        if action == "remove":
+            await db.execute("DELETE FROM extra_admins WHERE user_id = ?", (target_id,))
+        else:
+            await db.execute("INSERT OR IGNORE INTO extra_admins (user_id) VALUES (?)", (target_id,))
+        await db.commit()
+    return web.json_response({"ok": True, "action": action})
 
 
 # ---------------- STATIC SERVING ----------------
@@ -1967,6 +2059,9 @@ def create_web_app(bot: Optional[Bot]) -> web.Application:
     app.router.add_post("/api/cases/open", api_open_case)
     app.router.add_get("/api/chat/history", api_chat_history)
     app.router.add_get("/ws/chat", ws_global_chat)
+    app.router.add_post("/api/admin/ban", api_admin_ban)
+    app.router.add_post("/api/admin/chat/clear", api_admin_clear_chat)
+    app.router.add_post("/api/admin/manage", api_admin_manage_admins)
     app.router.add_delete("/api/admin/suggestions/{id}", api_admin_delete_suggestion)
     return app
 
