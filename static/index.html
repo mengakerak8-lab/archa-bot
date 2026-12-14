@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Archa — Yangi yil o'yini</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <canvas id="snow-canvas"></canvas>
+
+  <div class="sky-decor">
+    <div class="moon"></div>
+    <div class="stars"></div>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="btn-sound" class="icon-pill" title="Tovush">🔇</button>
+      <span class="lang-pill">UZ</span>
+    </div>
+    <div class="topbar-right">
+      <div class="score-pill">🎯 <span id="user-points">0</span></div>
+    </div>
+  </header>
+
+  <main id="app" class="app-container">
+    <div id="loading-view" class="center-box">
+      <div class="spinner"></div>
+      <p>Yuklanmoqda...</p>
+    </div>
+  </main>
+
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal-sheet" id="modal-content"></div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
